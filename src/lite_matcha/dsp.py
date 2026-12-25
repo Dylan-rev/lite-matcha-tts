@@ -218,7 +218,7 @@ def process_wav(
                 str(tmp_path),
             ]
         )
-        tmp_path.replace(dst)
+        shutil.move(str(tmp_path), str(dst))
     finally:
         if tmp_path.exists() and tmp_path != dst:
             tmp_path.unlink(missing_ok=True)
