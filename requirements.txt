@@ -1,0 +1,17 @@
+torch>=2.1
+torchaudio>=2.1
+numpy>=1.24
+scipy>=1.10
+soundfile>=0.12
+pyyaml>=6.0
+tqdm>=4.65
+tensorboard>=2.14
+onnx>=1.15
+onnxruntime>=1.16
+numba>=0.59
+pytest>=7.4
+edge-tts>=6.1.0
+# Optional neural vocoder (needed for high-quality WAV; Griffin-Lim fallback is built in)
+# vocos>=0.1.0
+# System dependencies: ffmpeg, and optionally espeak-ng
+

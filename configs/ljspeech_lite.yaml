@@ -1,0 +1,63 @@
+# Lightweight Matcha-TTS preset for LJSpeech, Vocos 24 kHz / 100-bin mels.
+seed: 1234
+output_dir: outputs/ljspeech_lite
+
+data:
+  processed_dir: data/ljspeech_24k
+  sample_rate: 24000
+  n_mels: 100
+  num_workers: 2
+  val_size: 100
+
+model:
+  n_vocab: null  # filled from symbols.py at runtime
+  n_feats: 100
+  prior_loss: true
+  encoder:
+    hidden_channels: 192
+    filter_channels: 768
+    n_heads: 2
+    n_layers: 4
+    kernel_size: 3
+    p_dropout: 0.1
+    prenet: true
+    dp_filter_channels: 256
+    dp_kernel_size: 3
+    dp_dropout: 0.1
+  decoder:
+    channels: [160, 256]
+    n_heads: 2
+    dropout: 0.05
+    n_convnext: 1
+    n_transformer: 1
+    num_mid_blocks: 2
+  cfm:
+    sigma_min: 0.0001
+    solver: euler
+
+train:
+  epochs: 1000
+  max_steps: null
+  batch_size: 32
+  grad_clip: 1.0
+  lr: 0.0002
+  weight_decay: 0.01
+  warmup_steps: 1000
+  min_lr_ratio: 0.05
+  ema_decay: 0.999
+  amp: auto
+  log_every: 20
+  val_every: 1000
+  save_every: 2000
+  keep_last: 5
+  device: auto
+
+infer:
+  n_timesteps: 6
+  temperature: 0.667
+  length_scale: 1.0
+  solver: euler
+
+export:
+  opset: 17
+  int8: true

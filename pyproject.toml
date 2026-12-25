@@ -1,0 +1,51 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lite-matcha"
+version = "0.1.0"
+description = "Lightweight Matcha-TTS (OT-CFM) + Vocos for on-device English speech synthesis"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+  "torch>=2.1",
+  "torchaudio>=2.1",
+  "numpy>=1.24",
+  "scipy>=1.10",
+  "soundfile>=0.12",
+  "pyyaml>=6.0",
+  "tqdm>=4.65",
+  "tensorboard>=2.14",
+  "onnx>=1.15",
+  "onnxruntime>=1.16",
+  "edge-tts>=6.1.0",
+  "pytest>=7.4",
+  "numba>=0.59",
+]
+
+[project.optional-dependencies]
+train = ["numba>=0.59"]
+vocoder = ["vocos>=0.1.0"]
+distill = ["edge-tts>=6.1.0"]
+dev = ["pytest>=7.4", "numba>=0.59"]
+
+[project.scripts]
+lite-matcha-train = "lite_matcha.cli_train:main"
+lite-matcha-infer = "lite_matcha.cli_infer:main"
+lite-matcha-export = "lite_matcha.cli_export:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+lite_matcha = ["assets/*"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src", "."]
+testpaths = ["tests"]
+addopts = "-q"
+filterwarnings = [
+  "ignore::DeprecationWarning",
+  "ignore::UserWarning",
+]

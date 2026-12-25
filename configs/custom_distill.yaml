@@ -1,0 +1,71 @@
+# Training preset for a ~1,000-3,000 utterance single-speaker distilled corpus.
+# Mel features stay aligned with Vocos 24 kHz / 100 bins and dsp.py output.
+seed: 1234
+output_dir: runs/custom_distill
+
+data:
+  processed_dir: runs/custom_distill/processed
+  sample_rate: 24000
+  n_mels: 100
+  num_workers: 2
+  val_size: 40
+
+model:
+  n_vocab: null
+  n_feats: 100
+  prior_loss: true
+  encoder:
+    hidden_channels: 192
+    filter_channels: 768
+    n_heads: 2
+    n_layers: 4
+    kernel_size: 3
+    p_dropout: 0.1
+    prenet: true
+    dp_filter_channels: 256
+    dp_kernel_size: 3
+    dp_dropout: 0.1
+  decoder:
+    channels: [160, 256]
+    n_heads: 2
+    dropout: 0.05
+    n_convnext: 1
+    n_transformer: 1
+    num_mid_blocks: 2
+  cfm:
+    sigma_min: 0.0001
+    solver: euler
+
+train:
+  epochs: 400
+  max_steps: null
+  batch_size: 8
+  grad_accum_steps: 2
+  grad_clip: 1.0
+  lr: 0.0002
+  weight_decay: 0.01
+  warmup_steps: 400
+  min_lr_ratio: 0.05
+  ema_decay: 0.999
+  amp: auto
+  log_every: 20
+  val_every: 200
+  save_every: 200
+  keep_last: 8
+  device: auto
+
+infer:
+  n_timesteps: 6
+  temperature: 0.667
+  length_scale: 1.0
+  solver: euler
+
+dsp:
+  sample_rate: 24000
+  air_gain_db: 2.0
+  target_lufs: -16.0
+  true_peak: -1.0
+
+export:
+  opset: 17
+  int8: true
