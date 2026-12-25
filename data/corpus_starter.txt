@@ -1,0 +1,1412 @@
+hello
+Hello.
+world
+World.
+speech
+Speech.
+pronunciation
+Pronunciation.
+language
+Language.
+teacher
+Teacher.
+student
+Student.
+morning
+Morning.
+evening
+Evening.
+beautiful
+Beautiful.
+computer
+Computer.
+telephone
+Telephone.
+question
+Question.
+answer
+Answer.
+please
+Please.
+thank
+Thank.
+afternoon
+Afternoon.
+night
+Night.
+today
+Today.
+tomorrow
+Tomorrow.
+yesterday
+Yesterday.
+family
+Family.
+friend
+Friend.
+school
+School.
+classroom
+Classroom.
+library
+Library.
+homework
+Homework.
+lesson
+Lesson.
+practice
+Practice.
+listen
+Listen.
+speak
+Speak.
+read
+Read.
+write
+Write.
+repeat
+Repeat.
+slowly
+Slowly.
+clearly
+Clearly.
+english
+English.
+word
+Word.
+sentence
+Sentence.
+vowel
+Vowel.
+consonant
+Consonant.
+stress
+Stress.
+syllable
+Syllable.
+ship
+Ship.
+sheep
+Sheep.
+chip
+Chip.
+cheap
+Cheap.
+bit
+Bit.
+beat
+Beat.
+sit
+Sit.
+seat
+Seat.
+fill
+Fill.
+feel
+Feel.
+pull
+Pull.
+pool
+Pool.
+full
+Full.
+fool
+Fool.
+look
+Look.
+luke
+Luke.
+live
+Live.
+leave
+Leave.
+rid
+Rid.
+reed
+Reed.
+slip
+Slip.
+sleep
+Sleep.
+grin
+Grin.
+green
+Green.
+hill
+Hill.
+heel
+Heel.
+mill
+Mill.
+meal
+Meal.
+bid
+Bid.
+bet
+Bet.
+bad
+Bad.
+bat
+Bat.
+but
+But.
+boot
+Boot.
+bought
+Bought.
+boat
+Boat.
+through
+Through.
+thorough
+Thorough.
+thought
+Thought.
+though
+Though.
+tough
+Tough.
+cough
+Cough.
+dough
+Dough.
+comfortable
+Comfortable.
+vegetable
+Vegetable.
+chocolate
+Chocolate.
+wednesday
+Wednesday.
+february
+February.
+schedule
+Schedule.
+colonel
+Colonel.
+choir
+Choir.
+island
+Island.
+aisle
+Aisle.
+enough
+Enough.
+throughout
+Throughout.
+record
+Record.
+present
+Present.
+object
+Object.
+subject
+Subject.
+contract
+Contract.
+refuse
+Refuse.
+lead
+Lead.
+wind
+Wind.
+tear
+Tear.
+bass
+Bass.
+bow
+Bow.
+desert
+Desert.
+dessert
+Dessert.
+affect
+Affect.
+effect
+Effect.
+accept
+Accept.
+except
+Except.
+advice
+Advice.
+advise
+Advise.
+practise
+Practise.
+quiet
+Quiet.
+quite
+Quite.
+quote
+Quote.
+weather
+Weather.
+whether
+Whether.
+their
+Their.
+there
+There.
+they're
+They're.
+your
+Your.
+you're
+You're.
+its
+Its.
+it's
+It's.
+to
+To.
+too
+Too.
+two
+Two.
+for
+For.
+four
+Four.
+one
+One.
+won
+Won.
+right
+Right.
+know
+Know.
+no
+No.
+pair
+Pair.
+pear
+Pear.
+plain
+Plain.
+plane
+Plane.
+flower
+Flower.
+flour
+Flour.
+weak
+Weak.
+week
+Week.
+meet
+Meet.
+meat
+Meat.
+sea
+Sea.
+see
+See.
+son
+Son.
+sun
+Sun.
+knight
+Knight.
+hour
+Hour.
+our
+Our.
+which
+Which.
+witch
+Witch.
+break
+Break.
+brake
+Brake.
+cell
+Cell.
+sell
+Sell.
+male
+Male.
+mail
+Mail.
+peace
+Peace.
+piece
+Piece.
+principal
+Principal.
+principle
+Principle.
+stationary
+Stationary.
+stationery
+Stationery.
+capital
+Capital.
+capitol
+Capitol.
+complement
+Complement.
+compliment
+Compliment.
+ensure
+Ensure.
+insure
+Insure.
+allusion
+Allusion.
+illusion
+Illusion.
+than
+Than.
+then
+Then.
+lose
+Lose.
+loose
+Loose.
+choose
+Choose.
+chose
+Chose.
+whose
+Whose.
+who's
+Who's.
+breath
+Breath.
+breathe
+Breathe.
+cloth
+Cloth.
+clothes
+Clothes.
+close
+Close.
+closed
+Closed.
+use
+Use.
+used
+Used.
+house
+House.
+houses
+Houses.
+mouse
+Mouse.
+mice
+Mice.
+child
+Child.
+children
+Children.
+man
+Man.
+men
+Men.
+woman
+Woman.
+women
+Women.
+foot
+Foot.
+feet
+Feet.
+tooth
+Tooth.
+teeth
+Teeth.
+goose
+Goose.
+geese
+Geese.
+person
+Person.
+people
+People.
+analysis
+Analysis.
+analyses
+Analyses.
+criterion
+Criterion.
+criteria
+Criteria.
+phenomenon
+Phenomenon.
+phenomena
+Phenomena.
+data
+Data.
+datum
+Datum.
+medium
+Medium.
+media
+Media.
+focus
+Focus.
+foci
+Foci.
+radius
+Radius.
+radii
+Radii.
+alumnus
+Alumnus.
+alumni
+Alumni.
+apple
+Apple.
+banana
+Banana.
+orange
+Orange.
+grape
+Grape.
+lemon
+Lemon.
+peach
+Peach.
+melon
+Melon.
+berry
+Berry.
+cherry
+Cherry.
+mango
+Mango.
+bread
+Bread.
+rice
+Rice.
+noodle
+Noodle.
+soup
+Soup.
+salad
+Salad.
+cheese
+Cheese.
+butter
+Butter.
+sugar
+Sugar.
+salt
+Salt.
+pepper
+Pepper.
+sauce
+Sauce.
+water
+Water.
+juice
+Juice.
+coffee
+Coffee.
+tea
+Tea.
+milk
+Milk.
+honey
+Honey.
+yogurt
+Yogurt.
+breakfast
+Breakfast.
+lunch
+Lunch.
+dinner
+Dinner.
+snack
+Snack.
+kitchen
+Kitchen.
+restaurant
+Restaurant.
+menu
+Menu.
+bill
+Bill.
+tip
+Tip.
+table
+Table.
+chair
+Chair.
+window
+Window.
+door
+Door.
+wall
+Wall.
+floor
+Floor.
+ceiling
+Ceiling.
+light
+Light.
+lamp
+Lamp.
+clock
+Clock.
+mirror
+Mirror.
+shirt
+Shirt.
+coat
+Coat.
+jacket
+Jacket.
+dress
+Dress.
+skirt
+Skirt.
+shoe
+Shoe.
+sock
+Sock.
+hat
+Hat.
+scarf
+Scarf.
+glove
+Glove.
+pocket
+Pocket.
+red
+Red.
+blue
+Blue.
+yellow
+Yellow.
+black
+Black.
+white
+White.
+brown
+Brown.
+pink
+Pink.
+purple
+Purple.
+gray
+Gray.
+three
+Three.
+five
+Five.
+six
+Six.
+seven
+Seven.
+eight
+Eight.
+nine
+Nine.
+ten
+Ten.
+eleven
+Eleven.
+twelve
+Twelve.
+thirteen
+Thirteen.
+fourteen
+Fourteen.
+fifteen
+Fifteen.
+sixteen
+Sixteen.
+seventeen
+Seventeen.
+eighteen
+Eighteen.
+nineteen
+Nineteen.
+twenty
+Twenty.
+thirty
+Thirty.
+forty
+Forty.
+fifty
+Fifty.
+sixty
+Sixty.
+seventy
+Seventy.
+eighty
+Eighty.
+ninety
+Ninety.
+hundred
+Hundred.
+thousand
+Thousand.
+million
+Million.
+first
+First.
+second
+Second.
+third
+Third.
+fourth
+Fourth.
+fifth
+Fifth.
+sixth
+Sixth.
+seventh
+Seventh.
+eighth
+Eighth.
+ninth
+Ninth.
+tenth
+Tenth.
+monday
+Monday.
+tuesday
+Tuesday.
+thursday
+Thursday.
+friday
+Friday.
+saturday
+Saturday.
+sunday
+Sunday.
+january
+January.
+march
+March.
+april
+April.
+may
+May.
+june
+June.
+july
+July.
+august
+August.
+september
+September.
+october
+October.
+november
+November.
+december
+December.
+spring
+Spring.
+summer
+Summer.
+autumn
+Autumn.
+winter
+Winter.
+season
+Season.
+holiday
+Holiday.
+weekend
+Weekend.
+weekday
+Weekday.
+north
+North.
+south
+South.
+east
+East.
+west
+West.
+left
+Left.
+up
+Up.
+down
+Down.
+near
+Near.
+far
+Far.
+city
+City.
+town
+Town.
+village
+Village.
+street
+Street.
+road
+Road.
+bridge
+Bridge.
+station
+Station.
+airport
+Airport.
+hotel
+Hotel.
+ticket
+Ticket.
+passport
+Passport.
+bus
+Bus.
+train
+Train.
+taxi
+Taxi.
+subway
+Subway.
+bicycle
+Bicycle.
+car
+Car.
+doctor
+Doctor.
+nurse
+Nurse.
+hospital
+Hospital.
+medicine
+Medicine.
+health
+Health.
+fever
+Fever.
+headache
+Headache.
+happy
+Happy.
+sad
+Sad.
+angry
+Angry.
+tired
+Tired.
+hungry
+Hungry.
+thirsty
+Thirsty.
+busy
+Busy.
+free
+Free.
+ready
+Ready.
+sorry
+Sorry.
+big
+Big.
+small
+Small.
+long
+Long.
+short
+Short.
+tall
+Tall.
+high
+High.
+low
+Low.
+fast
+Fast.
+slow
+Slow.
+early
+Early.
+late
+Late.
+hot
+Hot.
+cold
+Cold.
+warm
+Warm.
+cool
+Cool.
+dry
+Dry.
+wet
+Wet.
+clean
+Clean.
+dirty
+Dirty.
+new
+New.
+old
+Old.
+young
+Young.
+open
+Open.
+start
+Start.
+stop
+Stop.
+begin
+Begin.
+finish
+Finish.
+continue
+Continue.
+wait
+Wait.
+hurry
+Hurry.
+come
+Come.
+go
+Go.
+walk
+Walk.
+run
+Run.
+jump
+Jump.
+stand
+Stand.
+wake
+Wake.
+buy
+Buy.
+pay
+Pay.
+cost
+Cost.
+spend
+Spend.
+save
+Save.
+borrow
+Borrow.
+lend
+Lend.
+help
+Help.
+ask
+Ask.
+tell
+Tell.
+say
+Say.
+talk
+Talk.
+call
+Call.
+visit
+Visit.
+learn
+Learn.
+study
+Study.
+teach
+Teach.
+explain
+Explain.
+understand
+Understand.
+remember
+Remember.
+forget
+Forget.
+science
+Science.
+math
+Math.
+history
+History.
+geography
+Geography.
+biology
+Biology.
+chemistry
+Chemistry.
+physics
+Physics.
+music
+Music.
+art
+Art.
+sport
+Sport.
+exam
+Exam.
+test
+Test.
+quiz
+Quiz.
+grade
+Grade.
+score
+Score.
+pass
+Pass.
+fail
+Fail.
+review
+Review.
+note
+Note.
+page
+Page.
+chapter
+Chapter.
+zero
+Zero.
+point
+Point.
+percent
+Percent.
+degree
+Degree.
+meter
+Meter.
+kilometer
+Kilometer.
+gram
+Gram.
+kilogram
+Kilogram.
+liter
+Liter.
+dollar
+Dollar.
+cent
+Cent.
+euro
+Euro.
+pound
+Pound.
+yen
+Yen.
+mr
+Mr.
+mrs
+Mrs.
+ms
+Ms.
+dr
+Dr.
+prof
+Prof.
+am
+Am.
+pm
+Pm.
+ok
+Ok.
+psychology
+Psychology.
+receipt
+Receipt.
+subtle
+Subtle.
+debt
+Debt.
+doubt
+Doubt.
+castle
+Castle.
+often
+Often.
+soften
+Soften.
+mortgage
+Mortgage.
+salmon
+Salmon.
+almond
+Almond.
+ballet
+Ballet.
+bouquet
+Bouquet.
+genre
+Genre.
+queue
+Queue.
+suite
+Suite.
+yacht
+Yacht.
+gauge
+Gauge.
+height
+Height.
+weight
+Weight.
+said
+Said.
+says
+Says.
+again
+Again.
+against
+Against.
+been
+Been.
+business
+Business.
+minute
+Minute.
+pretty
+Pretty.
+england
+England.
+america
+America.
+europe
+Europe.
+asia
+Asia.
+australia
+Australia.
+canada
+Canada.
+measure
+Measure.
+treasure
+Treasure.
+pleasure
+Pleasure.
+vision
+Vision.
+decision
+Decision.
+television
+Television.
+usual
+Usual.
+usually
+Usually.
+azure
+Azure.
+garage
+Garage.
+mirage
+Mirage.
+beige
+Beige.
+rouge
+Rouge.
+The ship is near the sheep.
+Please sit in this seat.
+I feel the fill of the cup.
+Look at Luke by the pool.
+Did you see the sea?
+I ate a piece of pizza in peace.
+Write the right word on the right.
+I know there is no time.
+Their car is over there.
+You're holding your ticket.
+It's important to check its battery.
+I want two cups, too.
+We meet at four for tea.
+The weather will decide whether we go.
+Please do not lose the loose page.
+Choose the shoes you chose yesterday.
+Take a breath, then breathe slowly.
+The desert is dry, but the dessert is sweet.
+Please accept the gift except the broken box.
+This is the principal rule of the school.
+The stationary bike is not stationery.
+Can you hear the weak signal this week?
+The male bird sent a mail.
+I need a break, not a brake.
+The knight arrived at night.
+Which witch wrote the question?
+Our hour starts now.
+The flower is not flour.
+I read the red book yesterday.
+Please close the clothes closet.
+Hi, how are you?
+Good morning.
+Good afternoon.
+Good evening.
+Good night.
+Nice to meet you.
+How do you do?
+Welcome to our class.
+See you tomorrow.
+Have a nice day.
+Take care.
+Thank you very much.
+Thanks a lot.
+You're welcome.
+Excuse me.
+I'm sorry.
+No problem.
+Of course.
+Sure, no worries.
+Please come in.
+After you.
+Have a good weekend.
+Happy birthday.
+Congratulations.
+Good luck on your exam.
+How was your day?
+Long time no see.
+What a pleasant surprise.
+It's good to see you again.
+What is your name?
+Where are you from?
+How old are you?
+What time is it?
+Where is the train station?
+How much does this cost?
+Can you help me, please?
+Could you speak more slowly?
+Would you like some tea?
+Do you understand the question?
+May I ask a question?
+Is this seat taken?
+Which bus goes downtown?
+When does the class start?
+Why is the door closed?
+Who is your English teacher?
+Whose notebook is this?
+How do you pronounce this word?
+What does this sentence mean?
+Are you ready to begin?
+Did you finish your homework?
+Have you ever been to London?
+Will it rain tomorrow?
+Shall we start the lesson?
+Can I borrow your pen?
+Could you repeat that, please?
+Would you mind opening the window?
+Do you have a reservation?
+Is breakfast included?
+Where can I buy a ticket?
+Please read this sentence clearly.
+Please listen and repeat after me.
+Please write your answer on the paper.
+Please open your book to page ten.
+Please close the door quietly.
+Please wait for me at the gate.
+Please call me this evening.
+Please send the file today.
+Please speak a little louder.
+Please sit down and relax.
+Could you pass the salt, please?
+Could you turn on the light?
+Could you check the schedule?
+Would you please sign here?
+Would you like to try again?
+Let me help you with that.
+Let us practice the new words.
+Don't forget your umbrella.
+Be careful on the stairs.
+Keep going, you are doing well.
+Open your books to chapter three.
+Today we will study English pronunciation.
+Listen carefully to the vowel sounds.
+Pay attention to word stress.
+This syllable is stressed.
+The second syllable is unstressed.
+Please underline the key words.
+Work with a partner for five minutes.
+Raise your hand if you have a question.
+The exam will cover units one to four.
+Review your notes before the quiz.
+Submit the homework by Friday.
+The library closes at six.
+Please cite your sources.
+Write a short paragraph about your weekend.
+Compare the two sentences.
+Find the main idea of the passage.
+The lecture starts at nine fifteen.
+Office hours are on Tuesday afternoon.
+Please bring a dictionary to class.
+We will practice minimal pairs today.
+Say the word ship, then say sheep.
+Notice the difference between bit and beat.
+The word comfortable has three syllables.
+Schedule can be pronounced in two ways.
+Pronunciation is harder than the spelling looks.
+Read the sentence with natural rhythm.
+Pause briefly at the comma.
+Let your voice fall at the end of the statement.
+Raise your intonation for a yes-no question.
+I would like a window seat, please.
+Where is the boarding gate?
+My flight leaves at seven thirty.
+The train is delayed by ten minutes.
+How long does the trip take?
+I need a taxi to the hotel.
+Please take me to the city center.
+Is this the bus to the museum?
+I have a reservation under Chen.
+Could I have a late checkout?
+The room key does not work.
+Where can I exchange money?
+I lost my passport.
+Please call the front desk.
+What time does breakfast start?
+The museum is closed on Monday.
+Turn left at the second traffic light.
+Go straight for two blocks.
+The station is across from the bank.
+Keep your ticket until the end of the journey.
+We arrived in the evening.
+The weather is pleasant today.
+It is windy near the coast.
+Bring a jacket because it may rain.
+The map is in my bag.
+I usually wake up at six thirty.
+I brush my teeth after breakfast.
+She drinks a glass of water every morning.
+He walks to school with his sister.
+We have lunch at noon.
+They cook dinner together on Sunday.
+I need to buy milk and bread.
+The supermarket is next to the park.
+Please turn off the lights when you leave.
+The phone is ringing.
+I left my keys on the table.
+Can you water the plants?
+The children are playing outside.
+It is time to go home.
+I am tired after a long day.
+Let's take a short break.
+The coffee is still hot.
+This soup needs a little salt.
+I prefer tea to coffee.
+The movie starts at eight.
+We watched the news after dinner.
+Please charge the phone overnight.
+The battery is almost empty.
+I will call you when I arrive.
+See you at the usual place.
+The package arrived this afternoon.
+Don't be late for the meeting.
+The meeting was moved to Thursday.
+I finished the report yesterday.
+She works from home on Friday.
+I have three apples.
+There are twelve months in a year.
+The answer is forty two.
+Please call extension two zero five.
+The temperature is twenty three degrees.
+It costs fifteen dollars and fifty cents.
+The train leaves at six fifteen.
+Class begins at nine o'clock.
+The meeting is at half past two.
+I was born on May fifth.
+Today is December twenty fifth.
+The year is twenty twenty six.
+Room two hundred and four is upstairs.
+Take bus number seventeen.
+The score was three to one.
+Add seven and eight.
+Subtract five from twenty.
+Ten percent of eighty is eight.
+The box weighs two kilograms.
+The river is thirty meters wide.
+Zero, one, two, three, four, five.
+Count from ten down to one.
+The first prize goes to Anna.
+This is my second visit.
+He finished in third place.
+Open the book to page twenty one.
+Chapter four starts on page ninety.
+The flight number is A twelve.
+Dial nine one one in an emergency.
+My phone number ends with six eight.
+Mr. Smith arrived early.
+Mrs. Lee is our math teacher.
+Ms. Brown will join the meeting.
+Dr. Chen works at the city hospital.
+Prof. Adams teaches history.
+The shop opens at nine a.m.
+The library closes at eight p.m.
+Please RSVP by Friday.
+The U.S. dollar is widely used.
+She lives in Washington, D.C.
+Mix the flour, etc.
+The flight, i.e. the morning one, was delayed.
+Bring a pen, e.g. a blue one.
+The package weighs approx. two kilos.
+Meet me at St. Mark's Square.
+He moved to Mt. Vernon last year.
+The office is on Fifth Ave.
+Turn onto Oak Rd. after the bridge.
+The company is called Northwind Ltd.
+Please see Fig. two on the next page.
+Please say the word hello clearly.
+Please spell hello.
+Can you pronounce world?
+Please spell world.
+The word speech is useful in daily English.
+Please spell speech.
+I heard pronunciation in the conversation.
+Please spell pronunciation.
+Let's practice language together.
+Please spell language.
+Write a sentence with teacher.
+Please spell teacher.
+Repeat student two times.
+Please spell student.
+Is morning a noun or a verb?
+Please spell morning.
+Stress the first syllable of evening.
+Please spell evening.
+Listen carefully to beautiful.
+Please spell beautiful.
+Please say the word computer clearly.
+Please spell computer.
+Can you pronounce telephone?
+Please spell telephone.
+The word question is useful in daily English.
+Please spell question.
+I heard answer in the conversation.
+Please spell answer.
+Let's practice please together.
+Please spell please.
+Write a sentence with thank.
+Please spell thank.
+Repeat afternoon two times.
+Please spell afternoon.
+Is night a noun or a verb?
+Please spell night.
+Stress the first syllable of today.
+Please spell today.
+Listen carefully to tomorrow.
+Please spell tomorrow.
+Please say the word yesterday clearly.
+Please spell yesterday.
+Can you pronounce family?
+Please spell family.
+The word friend is useful in daily English.
+Please spell friend.
+I heard school in the conversation.
+Please spell school.
+Let's practice classroom together.
+Please spell classroom.
+Write a sentence with library.
+Please spell library.
+Repeat homework two times.
+Please spell homework.
+Is lesson a noun or a verb?
+Please spell lesson.
+The quick brown fox jumps over the lazy dog.
+Pack my box with five dozen liquor jugs.
+How vexingly quick daft zebras jump.
+Sphinx of black quartz, judge my vow.
+Amazingly few discotheques provide jukeboxes.
+The five boxing wizards jump quickly.
+Jackdaws love my big sphinx of quartz.
+We promptly judged antique ivory buckles for the next prize.
+A quick movement of the enemy will jeopardize six gunboats.
+All questions asked by five watched experts amaze the judge.
+I need a ticket.
+Do i need a ticket?

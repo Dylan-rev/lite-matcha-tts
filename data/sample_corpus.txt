@@ -1,0 +1,31 @@
+# Starter English distillation corpus: pronunciation words + everyday sentences.
+hello
+world
+speech
+pronunciation
+language
+teacher
+student
+morning
+evening
+beautiful
+computer
+telephone
+question
+answer
+please
+thank you
+good morning
+how are you
+nice to meet you
+Please read this sentence clearly.
+The weather is pleasant today.
+I would like a glass of water.
+Open the window and sit down.
+Where is the nearest train station?
+She sells fresh fruit at the market.
+This lightweight model runs on a phone.
+Can you repeat the last word slowly?
+We practice English words every day.
+The quick brown fox jumps over the lazy dog.
+Learning a new language takes patience and practice.
