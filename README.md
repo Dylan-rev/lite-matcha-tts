@@ -63,9 +63,17 @@ bash run.sh quickstart --offline-smoke
 | --- | --- |
 | `data/corpus_starter.txt` | 1,412 条，单词、最小对立和短句 |
 | `data/corpus_pro.txt` | 7,412 条。其中 6,000 条是 7–24 词的自然英语句子，来自 Tatoeba 英语句子（CC BY 2.0 FR），并限制了 Tom、Mary 等高频人名的重复；其余为 starter 中的词汇和发音练习 |
+| `data/corpus_ultra.txt` | 24,712 条。包含 `corpus_pro.txt` 全部内容，另加 1,800 个高频单词、1,000 个 2–3 词常用搭配，以及 14,800 条新的 Tatoeba 句子，其中补充了疑问句、感叹句、缩略形式和带逗号的长句。单词和搭配都在 CMUdict 中，且在 Tatoeba 里基本不以大写出现，因此不含人名和地名 |
 
 ```bash
 python scripts/validate_corpus.py data/corpus_pro.txt --min-lines 5000
+python scripts/validate_corpus.py data/corpus_ultra.txt --min-lines 20000
+```
+
+重新生成 `corpus_ultra.txt` 需要 Tatoeba 的 `sentences.csv`（每行 `id <TAB> lang <TAB> text`）：
+
+```bash
+python scripts/build_corpus_ultra.py --tatoeba /path/to/sentences.csv
 ```
 
 ## 训练与续训
@@ -77,7 +85,11 @@ python train.py --config configs/custom_distill.yaml \
   --output-dir runs/my_custom_voice/train
 ```
 
-`run.sh full` 已经包含这两步。checkpoint 先写到同目录的 `last.pt.tmp`，刷盘后再 `os.replace` 成 `last.pt`，训练过程中读取 `last.pt` 不会读到写了一半的文件。
+`run.sh full` 已经包含这两步。`--model-size base`（默认）使用 `configs/custom_distill.yaml`，约 12.3M 参数；`--model-size large` 使用 `configs/custom_distill_large.yaml`，约 32.5M 参数，适合 `corpus_ultra.txt` 这样的大语料。`--config <yaml>` 会覆盖 `--model-size`。Colab 里对应的开关是 `MODEL_SIZE`。
+
+```bash
+bash run.sh full --corpus data/corpus_ultra.txt --model-size large --work-dir runs/hattie_ultra
+```checkpoint 先写到同目录的 `last.pt.tmp`，刷盘后再 `os.replace` 成 `last.pt`，训练过程中读取 `last.pt` 不会读到写了一半的文件。
 
 完整 LJSpeech 训练：
 
@@ -92,6 +104,17 @@ python train.py --config configs/ljspeech_lite.yaml
 bash run.sh speak "Hello, world." --ckpt runs/my_custom_voice/train/checkpoints/last.pt --out outputs/hello.wav
 python infer.py --checkpoint runs/my_custom_voice/train/checkpoints/last.pt \
   --text "Where is the nearest train station?" --out outputs/demo.wav
+```
+
+长文本默认按段落和句末标点（`. ? ! ;`）切开，逐句合成后再拼接：句子之间停 0.22 秒，段落之间停 0.35 秒。超过 26 个词的句子会在逗号、冒号或 `and`、`but`、`because` 等连词附近再切开，停 0.11 秒。`Mr.`、`Dr.`、`e.g.`、`U.S.`、`J. K.` 这类缩写和 `3.14` 这样的小数不会被切开。拼接处有 5 ms 淡入淡出，避免爆音。`--no-chunk` 关闭切分，`--max-chunk-words` 调整长句阈值。
+
+`--speed-preset` 可选 `slow`（1.25）、`word`（1.18，适合单词慢读）、`normal`（1.0）和 `fast`（0.90），数值是时长倍率。显式给出 `--length-scale` 时以它为准。这些选项在 `infer.py`、`scripts/onnx_infer.py` 和 `run.sh speak` 中一致。
+
+```bash
+python infer.py --checkpoint runs/hattie_pro/train/checkpoints/last.pt --speed-preset word \
+  --text "Pronunciation." --out outputs/word.wav
+bash run.sh speak "Dr. Smith paid 3.14 dollars. Was it worth it? Yes! The next paragraph follows." \
+  --ckpt runs/hattie_pro/train/checkpoints/last.pt --out outputs/paragraph.wav
 ```
 
 ## ONNX 导出
@@ -130,7 +153,7 @@ pytest
 ## 数据与许可
 
 - CMU Pronouncing Dictionary 来自 CMUSphinx，仓库内为 `assets/cmudict.dict`。
-- `data/corpus_pro.txt` 的句子部分来自 Tatoeba，许可为 CC BY 2.0 FR。
+- `data/corpus_pro.txt` 和 `data/corpus_ultra.txt` 的句子部分来自 Tatoeba，许可为 CC BY 2.0 FR。
 - Vocos 权重来自 Hugging Face `charactr/vocos-mel-24khz`。
 - LJSpeech 遵循其原始许可。
 - 参考歌手或他人声音训练的音色仅适合个人学习，不要公开分发或商用。

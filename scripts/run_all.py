@@ -14,6 +14,11 @@ import numpy as np
 import soundfile as sf
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
+
+MODEL_CONFIGS = {
+    "base": "configs/custom_distill.yaml",
+    "large": "configs/custom_distill_large.yaml",
+}
 SRC_ROOT = REPO_ROOT / "src"
 if str(SRC_ROOT) not in sys.path:
     sys.path.insert(0, str(SRC_ROOT))
@@ -281,11 +286,16 @@ def cmd_full(args: argparse.Namespace) -> None:
                 "40",
             ]
         )
+    if args.config:
+        config_path = Path(args.config)
+    else:
+        config_path = REPO_ROOT / MODEL_CONFIGS[args.model_size]
+    print(f"training config: {config_path}", flush=True)
     train_cmd = [
         python_exe(),
         str(REPO_ROOT / "train.py"),
         "--config",
-        str(REPO_ROOT / "configs" / "custom_distill.yaml"),
+        str(config_path),
         "--output-dir",
         str(train_dir),
         "--device",
@@ -350,6 +360,12 @@ def cmd_speak(args: argparse.Namespace) -> None:
         "auto",
     ]
     cmd.append("--dsp" if args.dsp else "--no-dsp")
+    cmd.extend(["--speed-preset", args.speed_preset])
+    if args.length_scale is not None:
+        cmd.extend(["--length-scale", str(args.length_scale)])
+    if args.no_chunk:
+        cmd.append("--no-chunk")
+    cmd.extend(["--max-chunk-words", str(args.max_chunk_words)])
     run_cmd(cmd)
 
 
@@ -385,6 +401,13 @@ def build_parser() -> argparse.ArgumentParser:
     f.add_argument("--skip-vc", action="store_true")
     f.add_argument("--work-dir", default="runs/my_voice")
     f.add_argument("--max-steps", type=int, default=None)
+    f.add_argument(
+        "--model-size",
+        choices=sorted(MODEL_CONFIGS),
+        default="base",
+        help="base: configs/custom_distill.yaml (~12M); large: configs/custom_distill_large.yaml (~32M)",
+    )
+    f.add_argument("--config", default=None, help="Training config path; overrides --model-size")
     f.set_defaults(func=cmd_full)
 
     s = sub.add_parser("speak", help="Synthesize one utterance")
@@ -397,6 +420,10 @@ def build_parser() -> argparse.ArgumentParser:
         default=True,
         help="Apply the DSP preset (default: on; disable with --no-dsp)",
     )
+    s.add_argument("--speed-preset", choices=["slow", "word", "normal", "fast"], default="normal")
+    s.add_argument("--length-scale", type=float, default=None, help="Overrides --speed-preset when set")
+    s.add_argument("--no-chunk", action="store_true", help="Synthesize the whole text at once")
+    s.add_argument("--max-chunk-words", type=int, default=26)
     s.set_defaults(func=cmd_speak)
 
     e = sub.add_parser("export", help="Export a mobile ONNX bundle")

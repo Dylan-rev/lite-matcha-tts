@@ -223,12 +223,37 @@ def write_wav(path: Path, wav: np.ndarray, sample_rate: int) -> None:
 
 
 def main() -> None:
+    from lite_matcha.text.chunking import (
+        SPEED_PRESETS,
+        concat_audio_chunks,
+        resolve_length_scale,
+        split_text_chunks,
+    )
+
     parser = argparse.ArgumentParser(description="ONNX Runtime inference for Lite Matcha")
     parser.add_argument("--bundle", type=str, default="dist_mobile")
     parser.add_argument("--text", type=str, required=True)
     parser.add_argument("--out", type=str, default="outputs/onnx_infer.wav")
     parser.add_argument("--fp32", action="store_true", help="Use FP32 ONNX instead of INT8")
     parser.add_argument("--n-timesteps", type=int, default=None)
+    parser.add_argument(
+        "--length-scale",
+        type=float,
+        default=None,
+        help="Duration multiplier; overrides --speed-preset when given",
+    )
+    parser.add_argument(
+        "--speed-preset",
+        choices=list(SPEED_PRESETS),
+        default="normal",
+        help="slow=1.25, word=1.18 (slow word reading), normal=1.0, fast=0.90",
+    )
+    parser.add_argument(
+        "--no-chunk",
+        action="store_true",
+        help="Synthesize the whole text at once instead of splitting long text into sentences",
+    )
+    parser.add_argument("--max-chunk-words", type=int, default=26)
     parser.add_argument(
         "--vocoder",
         choices=["auto", "onnx", "vocos", "griffinlim"],
@@ -246,30 +271,45 @@ def main() -> None:
     args = parser.parse_args()
 
     bundle = Path(args.bundle)
+    length_scale = resolve_length_scale(args.speed_preset, args.length_scale)
+    if args.no_chunk:
+        chunks = [(args.text.strip(), 0.0)]
+    else:
+        chunks = split_text_chunks(args.text, max_words=args.max_chunk_words)
+
     t0 = time.perf_counter()
-    mel, config = synthesize_mel(
-        bundle,
-        args.text,
-        use_int8=not args.fp32,
-        n_timesteps=args.n_timesteps,
-    )
-    wav, vocoder_used = mel_to_wav(
-        mel,
-        sample_rate=int(config.get("sample_rate", 24000)),
-        vocoder=args.vocoder,
-        bundle=bundle,
-    )
+    waves: list[tuple[np.ndarray, float]] = []
+    config: dict = {}
+    vocoder_used = ""
+    sample_rate = 24000
+    for chunk, pause in chunks:
+        mel, config = synthesize_mel(
+            bundle,
+            chunk,
+            use_int8=not args.fp32,
+            n_timesteps=args.n_timesteps,
+            length_scale=length_scale,
+        )
+        sample_rate = int(config.get("sample_rate", 24000))
+        wav, vocoder_used = mel_to_wav(
+            mel,
+            sample_rate=sample_rate,
+            vocoder=args.vocoder,
+            bundle=bundle,
+        )
+        waves.append((np.asarray(wav, dtype=np.float32).reshape(-1), pause))
+    wav = concat_audio_chunks(waves, sample_rate=sample_rate)
     elapsed = time.perf_counter() - t0
     out = Path(args.out)
-    write_wav(out, wav, int(config.get("sample_rate", 24000)))
+    write_wav(out, wav, sample_rate)
     if args.dsp:
         from lite_matcha.dsp import process_wav
 
         process_wav(out, out, air_gain_db=args.air_gain_db, target_lufs=args.target_lufs)
-    duration = max(len(wav) / float(config.get("sample_rate", 24000)), 1e-6)
+    duration = max(len(wav) / float(sample_rate), 1e-6)
     print(
-        f"wrote {out}  vocoder={vocoder_used}  latency={elapsed:.3f}s  "
-        f"audio={duration:.3f}s  RTF={elapsed / duration:.3f}"
+        f"wrote {out}  vocoder={vocoder_used}  chunks={len(chunks)}  length_scale={length_scale}  "
+        f"latency={elapsed:.3f}s  audio={duration:.3f}s  RTF={elapsed / duration:.3f}"
     )
 
 

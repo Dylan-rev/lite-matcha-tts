@@ -1,0 +1,74 @@
+# Larger single-speaker preset (~32M parameters) for distilled corpora of
+# 10,000-25,000 utterances, e.g. data/corpus_ultra.txt.
+# Select it with: bash run.sh full --model-size large ...
+# Mel features stay aligned with Vocos 24 kHz / 100 bins and dsp.py output.
+seed: 1234
+output_dir: runs/custom_distill_large
+
+data:
+  processed_dir: runs/custom_distill_large/processed
+  sample_rate: 24000
+  n_mels: 100
+  num_workers: 2
+  val_size: 120
+
+model:
+  n_vocab: null
+  n_feats: 100
+  prior_loss: true
+  encoder:
+    hidden_channels: 256
+    filter_channels: 1024
+    n_heads: 4
+    n_layers: 6
+    kernel_size: 3
+    p_dropout: 0.1
+    prenet: true
+    dp_filter_channels: 384
+    dp_kernel_size: 3
+    dp_dropout: 0.1
+  decoder:
+    channels: [256, 384]
+    n_heads: 4
+    dropout: 0.05
+    n_convnext: 2
+    n_transformer: 1
+    num_mid_blocks: 2
+  cfm:
+    sigma_min: 0.0001
+    solver: euler
+
+train:
+  epochs: 300
+  # About 150 epochs over 24,000 utterances at an effective batch of 32.
+  max_steps: 120000
+  batch_size: 8
+  grad_accum_steps: 4
+  grad_clip: 1.0
+  lr: 0.00015
+  weight_decay: 0.01
+  warmup_steps: 1000
+  min_lr_ratio: 0.05
+  ema_decay: 0.999
+  amp: auto
+  log_every: 50
+  val_every: 1000
+  save_every: 1000
+  keep_last: 5
+  device: auto
+
+infer:
+  n_timesteps: 6
+  temperature: 0.667
+  length_scale: 1.0
+  solver: euler
+
+dsp:
+  sample_rate: 24000
+  air_gain_db: 3.0
+  target_lufs: -16.0
+  true_peak: -1.0
+
+export:
+  opset: 17
+  int8: true
