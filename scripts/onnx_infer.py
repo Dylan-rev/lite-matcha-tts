@@ -1,0 +1,185 @@
+#!/usr/bin/env python3
+"""Standalone ONNX Runtime inference for the exported mobile bundle."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+SRC_ROOT = REPO_ROOT / "src"
+if str(SRC_ROOT) not in sys.path:
+    sys.path.insert(0, str(SRC_ROOT))
+
+
+def _session(path: Path):
+    import onnxruntime as ort
+
+    return ort.InferenceSession(str(path), providers=["CPUExecutionProvider"])
+
+
+def _ids_from_text(text: str, vocab: dict) -> list[int]:
+    from lite_matcha.text.frontend import EnglishFrontend
+
+    frontend = EnglishFrontend()
+    # Prefer the exported table so a mobile client can stay in sync.
+    symbol_to_id = vocab.get("symbol_to_id", {})
+    phones = frontend.text_to_phonemes(text)
+    unk = int(symbol_to_id.get("<unk>", 1))
+    return [int(symbol_to_id.get(p, unk)) for p in phones]
+
+
+def _expand(mu: np.ndarray, logw: np.ndarray, mask: np.ndarray, length_scale: float) -> tuple[np.ndarray, np.ndarray]:
+    # mu: [1, C, T], logw/mask: [1, 1, T]
+    durations = np.ceil(np.exp(logw) * length_scale).clip(min=1.0) * mask
+    durations = durations.astype(np.int64).reshape(-1)
+    frames = []
+    mu_t = mu[0].transpose(1, 0)  # [T, C]
+    for i, dur in enumerate(durations):
+        if mask.reshape(-1)[i] <= 0:
+            continue
+        frames.append(np.repeat(mu_t[i : i + 1], int(dur), axis=0))
+    if not frames:
+        frames = [mu_t[:1]]
+    mel_mu = np.concatenate(frames, axis=0).transpose(1, 0)[None, ...]
+    # U-Net downsamples once; keep an even frame count.
+    if mel_mu.shape[-1] % 2 == 1:
+        mel_mu = np.concatenate([mel_mu, mel_mu[:, :, -1:]], axis=-1)
+    y_mask = np.ones((1, 1, mel_mu.shape[-1]), dtype=np.float32)
+    return mel_mu.astype(np.float32), y_mask
+
+
+def synthesize_mel(
+    bundle: Path,
+    text: str,
+    *,
+    use_int8: bool = True,
+    n_timesteps: int | None = None,
+    temperature: float | None = None,
+    length_scale: float | None = None,
+) -> tuple[np.ndarray, dict]:
+    config = json.loads((bundle / "config.json").read_text(encoding="utf-8"))
+    vocab = json.loads((bundle / "vocab.json").read_text(encoding="utf-8"))
+    encoder_name = config["encoder_int8"] if use_int8 else config["encoder_fp32"]
+    decoder_name = config["decoder_int8"] if use_int8 else config["decoder_fp32"]
+    encoder = _session(bundle / encoder_name)
+    decoder = _session(bundle / decoder_name)
+
+    ids = _ids_from_text(text, vocab)
+    phonemes = np.asarray(ids, dtype=np.int64)[None, :]
+    lengths = np.asarray([len(ids)], dtype=np.int64)
+    mu, logw, mask = encoder.run(None, {"phoneme_ids": phonemes, "lengths": lengths})
+    mu_y, y_mask = _expand(
+        mu.astype(np.float32),
+        logw.astype(np.float32),
+        mask.astype(np.float32),
+        float(length_scale if length_scale is not None else config.get("length_scale", 1.0)),
+    )
+
+    steps = int(n_timesteps if n_timesteps is not None else config.get("n_timesteps", 6))
+    temp = float(temperature if temperature is not None else config.get("temperature", 0.667))
+    rng = np.random.default_rng(0)
+    x = rng.standard_normal(mu_y.shape).astype(np.float32) * temp
+    dt = 1.0 / max(steps, 1)
+    t = 0.0
+    for _ in range(steps):
+        vel = decoder.run(
+            None,
+            {
+                "x": x,
+                "mask": y_mask,
+                "mu": mu_y,
+                "t": np.asarray([t], dtype=np.float32),
+            },
+        )[0]
+        x = x + dt * vel.astype(np.float32)
+        t += dt
+    mel = x * float(config.get("mel_std", 1.0)) + float(config.get("mel_mean", 0.0))
+    return mel.astype(np.float32), config
+
+
+def mel_to_wav(mel: np.ndarray, sample_rate: int = 24000) -> np.ndarray:
+    mel_t = mel[0] if mel.ndim == 3 else mel
+    try:
+        from vocos import Vocos
+        import torch
+
+        vocos = Vocos.from_pretrained("charactr/vocos-mel-24khz")
+        wav = vocos.decode(torch.from_numpy(mel_t)[None])
+        return wav.squeeze(0).detach().cpu().numpy()
+    except Exception:
+        pass
+    try:
+        import torch
+        from lite_matcha.audio.mel import griffin_lim_from_logmel
+
+        wav = griffin_lim_from_logmel(torch.from_numpy(mel_t))
+        return wav.detach().cpu().numpy()
+    except Exception as exc:
+        raise RuntimeError(
+            "Could not vocode the predicted mel. Install vocos, or keep torch/torchaudio available "
+            f"for the Griffin-Lim fallback. Original error: {exc}"
+        ) from exc
+
+
+def write_wav(path: Path, wav: np.ndarray, sample_rate: int) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        import soundfile as sf
+
+        peak = float(np.max(np.abs(wav))) if wav.size else 0.0
+        if peak > 1.0:
+            wav = wav / peak
+        sf.write(str(path), wav.astype(np.float32), sample_rate)
+        return
+    except Exception:
+        import wave
+
+        pcm = np.clip(wav, -1.0, 1.0)
+        pcm = (pcm * 32767.0).astype(np.int16)
+        with wave.open(str(path), "wb") as handle:
+            handle.setnchannels(1)
+            handle.setsampwidth(2)
+            handle.setframerate(sample_rate)
+            handle.writeframes(pcm.tobytes())
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="ONNX Runtime inference for Lite Matcha")
+    parser.add_argument("--bundle", type=str, default="dist_mobile")
+    parser.add_argument("--text", type=str, required=True)
+    parser.add_argument("--out", type=str, default="outputs/onnx_infer.wav")
+    parser.add_argument("--fp32", action="store_true", help="Use FP32 ONNX instead of INT8")
+    parser.add_argument("--n-timesteps", type=int, default=None)
+    parser.add_argument("--dsp", action="store_true")
+    parser.add_argument("--air-gain-db", type=float, default=2.0)
+    parser.add_argument("--target-lufs", type=float, default=-16.0)
+    args = parser.parse_args()
+
+    bundle = Path(args.bundle)
+    t0 = time.perf_counter()
+    mel, config = synthesize_mel(
+        bundle,
+        args.text,
+        use_int8=not args.fp32,
+        n_timesteps=args.n_timesteps,
+    )
+    wav = mel_to_wav(mel, sample_rate=int(config.get("sample_rate", 24000)))
+    elapsed = time.perf_counter() - t0
+    out = Path(args.out)
+    write_wav(out, wav, int(config.get("sample_rate", 24000)))
+    if args.dsp:
+        from lite_matcha.dsp import process_wav
+
+        process_wav(out, out, air_gain_db=args.air_gain_db, target_lufs=args.target_lufs)
+    duration = max(len(wav) / float(config.get("sample_rate", 24000)), 1e-6)
+    print(f"wrote {out}  latency={elapsed:.3f}s  audio={duration:.3f}s  RTF={elapsed / duration:.3f}")
+
+
+if __name__ == "__main__":
+    main()
