@@ -139,3 +139,8 @@ echo
 echo "Setup complete. Next:"
 echo "  bash run.sh quickstart"
 echo "  bash run.sh full --corpus data/corpus_pro.txt --ref-audio 00_ref_vocal_clip.wav --work-dir runs/my_custom_voice"
+
+if [[ -f "$ROOT/assets/ref_vocal.wav.b64" && ! -f "$ROOT/assets/ref_vocal.wav" ]]; then
+  echo "==> Unpacking bundled reference vocal -> assets/ref_vocal.wav"
+  python -c "import base64, pathlib; p=pathlib.Path('$ROOT/assets/ref_vocal.wav'); p.write_bytes(base64.b64decode(pathlib.Path('$ROOT/assets/ref_vocal.wav.b64').read_text()))"
+fi

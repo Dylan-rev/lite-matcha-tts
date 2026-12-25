@@ -189,6 +189,22 @@ def cmd_quickstart(args: argparse.Namespace) -> None:
     print(f"Quickstart OK: {sample_wav}")
 
 
+def ensure_bundled_ref_audio() -> Path | None:
+    """Materialize bundled assets/ref_vocal.wav from assets/ref_vocal.wav.b64 if present."""
+    wav_path = REPO_ROOT / "assets" / "ref_vocal.wav"
+    b64_path = REPO_ROOT / "assets" / "ref_vocal.wav.b64"
+    if wav_path.exists() and wav_path.stat().st_size > 1000:
+        return wav_path
+    if b64_path.exists():
+        import base64
+
+        tmp = wav_path.with_suffix(".wav.tmp")
+        tmp.write_bytes(base64.b64decode(b64_path.read_text(encoding="ascii")))
+        os.replace(tmp, wav_path)
+        return wav_path
+    return None
+
+
 def cmd_full(args: argparse.Namespace) -> None:
     work = Path(args.work_dir)
     work.mkdir(parents=True, exist_ok=True)
@@ -208,10 +224,19 @@ def cmd_full(args: argparse.Namespace) -> None:
         str(distilled),
     ]
     if not args.skip_vc and not args.ref_audio:
-        raise SystemExit(
-            "full 需要 --ref-audio <参考人声.wav> 来克隆目标音色；"
-            "如果只想用基础 AvaNeural 音色，请显式加上 --skip-vc。"
-        )
+        bundled = ensure_bundled_ref_audio()
+        if bundled is not None:
+            args.ref_audio = str(bundled)
+            print(f"Using bundled reference audio: {bundled}", flush=True)
+        else:
+            raise SystemExit(
+                "full 需要 --ref-audio <参考人声.wav> 来克隆目标音色；"
+                "如果只想用基础 AvaNeural 音色，请显式加上 --skip-vc。"
+            )
+    elif not args.skip_vc and args.ref_audio and not Path(args.ref_audio).exists():
+        # If user passed assets/ref_vocal.wav before setup decoded it, materialize it automatically.
+        if Path(args.ref_audio).name == "ref_vocal.wav":
+            ensure_bundled_ref_audio()
     if args.skip_vc:
         distill_cmd.append("--skip-vc")
     else:
