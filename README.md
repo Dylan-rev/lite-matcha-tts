@@ -7,7 +7,7 @@
 | 前端 | 文本规范化，CMUdict 查词，规则 G2P 回退，保留标点停顿 |
 | 声学模型 | RoPE Transformer 编码器 + 时长预测，OT-CFM 解码器，约 12M 参数 |
 | 声码器 | Vocos `charactr/vocos-mel-24khz`，24 kHz，100 维 log-Mel |
-| 导出 | Encoder 与单步 Decoder 两张 ONNX 图，FP32 和动态 INT8 |
+| 导出 | Encoder 与单步 Decoder 两张 ONNX 图（FP32 和动态 INT8），外加纯标准算子的 Vocos 24 kHz ONNX |
 | 设备 | 自动选择 CUDA、Apple MPS 或 CPU |
 
 ## 本机训练自定义音色（推荐 `data/corpus_pro.txt`）
@@ -17,10 +17,10 @@
 ```bash
 git pull
 bash scripts/setup.sh --with-seedvc
-bash run.sh full --corpus data/corpus_pro.txt --ref-audio 00_ref_vocal_clip.wav --work-dir runs/my_custom_voice
+bash run.sh full --corpus data/corpus_pro.txt --work-dir runs/hattie_pro
 ```
 
-`full` 在没有 `--ref-audio` 且没有 `--skip-vc` 时会直接退出，避免误训成基础音色。只想要 AvaNeural 时加 `--skip-vc`。
+不传 `--ref-audio` 时，`full` 使用仓库内置的海婷参考人声 `assets/ref_vocal.wav`（首次运行由 `assets/ref_vocal.wav.b64` 自动还原）。换音色时传 `--ref-audio <参考人声.wav>`。如果内置文件也不存在，`full` 会直接退出，避免误训成基础音色。只想要 AvaNeural 时加 `--skip-vc`。
 
 中断后用同一条命令重跑即可续跑：已生成并通过校验的 WAV 会跳过，若存在 `train/checkpoints/last.pt` 会接着训练。
 
@@ -97,15 +97,25 @@ python infer.py --checkpoint runs/my_custom_voice/train/checkpoints/last.pt \
 ## ONNX 导出
 
 ```bash
-bash run.sh export --ckpt runs/my_custom_voice/train/checkpoints/last.pt --out-dir dist_mobile
+bash run.sh export --ckpt runs/hattie_pro/train/checkpoints/last.pt --out-dir dist_mobile
 python scripts/onnx_infer.py --bundle dist_mobile --text "Hello, world." --out outputs/onnx_demo.wav
 ```
 
-`dist_mobile/` 只有声学模型：`model_fp32.onnx`、`model_int8.onnx`、对应的 `decoder_step_*.onnx`、`vocab.json` 和 `config.json`。**不包含 Vocos。** 桌面端 `scripts/onnx_infer.py` 会另行加载 PyTorch 版 Vocos；手机端需要自己接入 Vocos（或其 ONNX 导出），或者换用其他 24 kHz / 100 维 mel 声码器。DSP 后处理依赖 ffmpeg，移动端也需要单独实现。
+`dist_mobile/` 包含声学模型和声码器：`model_fp32.onnx`、`model_int8.onnx`、对应的 `decoder_step_*.onnx`、`vocos_24khz.onnx`、`vocab.json`、`config.json` 和 `manifest.json`。
+
+`vocos_24khz.onnx` 由 `charactr/vocos-mel-24khz` 导出，opset 17，只用标准 ONNX 算子。原来的 iSTFT 换成了以 Hann 窗逆 DFT 基为卷积核的 `ConvTranspose` 加重叠相加归一化，图里没有复数张量，也不需要 PyTorch。输入 `mel` 为 `[B, 100, T]`，输出 `audio` 为 `[B, samples]`，FP32 约 58 MB。导出时默认带上它，`--no-vocos` 可以跳过；装不上 `vocos` 或下载不到权重时只打印警告，不影响声学模型导出。声码器用 INT8 会明显掉音质，所以默认只导出 FP32，需要时加 `--vocos-int8`。
+
+`scripts/onnx_infer.py` 的 `--vocoder` 默认为 `auto`：bundle 里有 `vocos_24khz.onnx` 时只用 ONNX Runtime 合成，否则依次尝试 PyTorch 版 Vocos 和 Griffin-Lim。`--vocoder onnx` 强制使用 ONNX 声码器。单独导出声码器：
+
+```bash
+python export_onnx.py --checkpoint runs/hattie_pro/train/checkpoints/last.pt --out-dir outputs/onnx
+```
+
+DSP 后处理依赖 ffmpeg，移动端需要单独实现。
 
 ## Google Colab
 
-打开 `colab_train.ipynb`，运行时选 T4 GPU，按 Step 0 到 Step 5 执行。产物写到 Google Drive。仓库是私有的，克隆失败时 notebook 会改为提示上传 `lite-matcha-tts-kit.zip`。默认 `ENABLE_SEEDVC = False`，此时训练的是 AvaNeural 音色；要克隆参考音色，把它改成 `True` 并上传参考音频。
+打开 `colab_train.ipynb`，运行时选 T4 GPU，按 Step 0 到 Step 5 执行。产物写到 Google Drive。仓库是私有的，克隆失败时 notebook 会改为提示上传 `lite-matcha-tts-kit.zip`。默认 `ENABLE_SEEDVC = True`、`CORPUS = "data/corpus_pro.txt"`，参考音频用内置的 `assets/ref_vocal.wav`，直接训练海婷音色。想换音色时在 Step 3 把 `UPLOAD_OWN_REF_AUDIO` 改成 `True` 上传自己的音频；只想快速试跑基础音色时把 `ENABLE_SEEDVC` 改成 `False`。
 
 ```bash
 python scripts/package_kit.py --out dist/lite-matcha-tts-kit.zip

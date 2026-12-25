@@ -103,27 +103,100 @@ def synthesize_mel(
     return mel.astype(np.float32), config
 
 
-def mel_to_wav(mel: np.ndarray, sample_rate: int = 24000) -> np.ndarray:
+VOCOS_ONNX_NAME = "vocos_24khz.onnx"
+
+
+def find_vocos_onnx(bundle: Path) -> Path | None:
+    """Locate the exported Vocos ONNX vocoder in the bundle (manifest/config entry or default name)."""
+    candidates = []
+    for meta in ("manifest.json", "config.json"):
+        meta_path = bundle / meta
+        if meta_path.exists():
+            try:
+                name = json.loads(meta_path.read_text(encoding="utf-8")).get("vocos")
+            except Exception:
+                name = None
+            if isinstance(name, str) and name:
+                candidates.append(bundle / name)
+    candidates.append(bundle / VOCOS_ONNX_NAME)
+    for path in candidates:
+        if path.exists():
+            return path
+    return None
+
+
+def vocode_onnx(mel: np.ndarray, vocos_path: Path) -> np.ndarray:
+    session = _session(vocos_path)
+    mel_in = mel[None] if mel.ndim == 2 else mel
+    name = session.get_inputs()[0].name
+    audio = session.run(None, {name: np.ascontiguousarray(mel_in, dtype=np.float32)})[0]
+    return np.asarray(audio, dtype=np.float32).reshape(-1)
+
+
+def _vocode_pytorch_vocos(mel_t: np.ndarray) -> np.ndarray:
+    from vocos import Vocos
+    import torch
+
+    vocos = Vocos.from_pretrained("charactr/vocos-mel-24khz")
+    wav = vocos.decode(torch.from_numpy(mel_t)[None])
+    return wav.squeeze(0).detach().cpu().numpy()
+
+
+def _vocode_griffinlim(mel_t: np.ndarray) -> np.ndarray:
+    import torch
+    from lite_matcha.audio.mel import griffin_lim_from_logmel
+
+    wav = griffin_lim_from_logmel(torch.from_numpy(mel_t))
+    return wav.detach().cpu().numpy()
+
+
+def mel_to_wav(
+    mel: np.ndarray,
+    sample_rate: int = 24000,
+    vocoder: str = "auto",
+    bundle: Path | None = None,
+) -> tuple[np.ndarray, str]:
+    """Turn a log-mel [1, 100, T] or [100, T] into a waveform.
+
+    vocoder:
+      auto       - vocos_24khz.onnx in the bundle (pure ONNX Runtime), else PyTorch Vocos, else Griffin-Lim
+      onnx       - require vocos_24khz.onnx in the bundle
+      vocos      - PyTorch Vocos
+      griffinlim - Griffin-Lim
+    Returns (wav, backend_used).
+    """
     mel_t = mel[0] if mel.ndim == 3 else mel
-    try:
-        from vocos import Vocos
-        import torch
+    mel_t = np.ascontiguousarray(mel_t, dtype=np.float32)
+    if vocoder not in {"auto", "onnx", "vocos", "griffinlim"}:
+        raise ValueError(f"unknown vocoder: {vocoder}")
 
-        vocos = Vocos.from_pretrained("charactr/vocos-mel-24khz")
-        wav = vocos.decode(torch.from_numpy(mel_t)[None])
-        return wav.squeeze(0).detach().cpu().numpy()
-    except Exception:
-        pass
-    try:
-        import torch
-        from lite_matcha.audio.mel import griffin_lim_from_logmel
+    if vocoder in {"auto", "onnx"}:
+        vocos_path = find_vocos_onnx(Path(bundle)) if bundle is not None else None
+        if vocos_path is not None:
+            return vocode_onnx(mel_t, vocos_path), "onnx"
+        if vocoder == "onnx":
+            raise FileNotFoundError(
+                f"--vocoder onnx needs {VOCOS_ONNX_NAME} in {bundle}. "
+                "Re-export the bundle with scripts/export_mobile_bundle.py (Vocos export is on by default)."
+            )
 
-        wav = griffin_lim_from_logmel(torch.from_numpy(mel_t))
-        return wav.detach().cpu().numpy()
+    if vocoder in {"auto", "vocos"}:
+        try:
+            return _vocode_pytorch_vocos(mel_t), "vocos"
+        except Exception as exc:
+            if vocoder == "vocos":
+                raise RuntimeError(
+                    "Could not load PyTorch Vocos. Install vocos and allow the Hugging Face download, "
+                    f"or use --vocoder onnx / griffinlim. Original error: {exc}"
+                ) from exc
+            print(f"[lite-matcha] PyTorch Vocos unavailable ({exc}); falling back to Griffin-Lim.")
+
+    try:
+        return _vocode_griffinlim(mel_t), "griffinlim"
     except Exception as exc:
         raise RuntimeError(
-            "Could not vocode the predicted mel. Install vocos, or keep torch/torchaudio available "
-            f"for the Griffin-Lim fallback. Original error: {exc}"
+            "Could not vocode the predicted mel. Export the bundle with vocos_24khz.onnx, install vocos, "
+            f"or keep torch/torchaudio available for the Griffin-Lim fallback. Original error: {exc}"
         ) from exc
 
 
@@ -157,6 +230,12 @@ def main() -> None:
     parser.add_argument("--fp32", action="store_true", help="Use FP32 ONNX instead of INT8")
     parser.add_argument("--n-timesteps", type=int, default=None)
     parser.add_argument(
+        "--vocoder",
+        choices=["auto", "onnx", "vocos", "griffinlim"],
+        default="auto",
+        help="auto: vocos_24khz.onnx from the bundle if present, else PyTorch Vocos, else Griffin-Lim",
+    )
+    parser.add_argument(
         "--dsp",
         action=argparse.BooleanOptionalAction,
         default=True,
@@ -174,7 +253,12 @@ def main() -> None:
         use_int8=not args.fp32,
         n_timesteps=args.n_timesteps,
     )
-    wav = mel_to_wav(mel, sample_rate=int(config.get("sample_rate", 24000)))
+    wav, vocoder_used = mel_to_wav(
+        mel,
+        sample_rate=int(config.get("sample_rate", 24000)),
+        vocoder=args.vocoder,
+        bundle=bundle,
+    )
     elapsed = time.perf_counter() - t0
     out = Path(args.out)
     write_wav(out, wav, int(config.get("sample_rate", 24000)))
@@ -183,7 +267,10 @@ def main() -> None:
 
         process_wav(out, out, air_gain_db=args.air_gain_db, target_lufs=args.target_lufs)
     duration = max(len(wav) / float(config.get("sample_rate", 24000)), 1e-6)
-    print(f"wrote {out}  latency={elapsed:.3f}s  audio={duration:.3f}s  RTF={elapsed / duration:.3f}")
+    print(
+        f"wrote {out}  vocoder={vocoder_used}  latency={elapsed:.3f}s  "
+        f"audio={duration:.3f}s  RTF={elapsed / duration:.3f}"
+    )
 
 
 if __name__ == "__main__":

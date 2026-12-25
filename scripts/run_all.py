@@ -354,16 +354,19 @@ def cmd_speak(args: argparse.Namespace) -> None:
 
 
 def cmd_export(args: argparse.Namespace) -> None:
-    run_cmd(
-        [
-            python_exe(),
-            str(REPO_ROOT / "scripts" / "export_mobile_bundle.py"),
-            "--ckpt",
-            str(args.ckpt),
-            "--out-dir",
-            str(args.out_dir),
-        ]
-    )
+    cmd = [
+        python_exe(),
+        str(REPO_ROOT / "scripts" / "export_mobile_bundle.py"),
+        "--ckpt",
+        str(args.ckpt),
+        "--out-dir",
+        str(args.out_dir),
+    ]
+    if not getattr(args, "vocos", True):
+        cmd.append("--no-vocos")
+    if getattr(args, "vocos_int8", False):
+        cmd.append("--vocos-int8")
+    run_cmd(cmd)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -399,6 +402,13 @@ def build_parser() -> argparse.ArgumentParser:
     e = sub.add_parser("export", help="Export a mobile ONNX bundle")
     e.add_argument("--ckpt", required=True)
     e.add_argument("--out-dir", default="dist_mobile")
+    e.add_argument(
+        "--vocos",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Also export vocos_24khz.onnx into the bundle (default: on)",
+    )
+    e.add_argument("--vocos-int8", action="store_true", help="Also write vocos_24khz_int8.onnx")
     e.set_defaults(func=cmd_export)
     return parser
 

@@ -138,7 +138,7 @@ fi
 echo
 echo "Setup complete. Next:"
 echo "  bash run.sh quickstart"
-echo "  bash run.sh full --corpus data/corpus_pro.txt --ref-audio 00_ref_vocal_clip.wav --work-dir runs/my_custom_voice"
+echo "  bash run.sh full --corpus data/corpus_pro.txt --work-dir runs/hattie_pro"
 
 if [[ -f "$ROOT/assets/ref_vocal.wav.b64" && ! -f "$ROOT/assets/ref_vocal.wav" ]]; then
   echo "==> Unpacking bundled reference vocal -> assets/ref_vocal.wav"
