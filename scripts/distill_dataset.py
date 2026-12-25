@@ -212,6 +212,7 @@ def run_seed_vc(
     length_adjust: float,
     inference_cfg_rate: float,
     retries: int,
+    fp16: bool = False,
 ) -> None:
     inference_py = seed_vc_dir / "inference.py"
     if not inference_py.exists():
@@ -249,6 +250,8 @@ def run_seed_vc(
             "True" if auto_f0_adjust else "False",
             "--semi-tone-shift",
             str(semi_tone_shift),
+            "--fp16",
+            "True" if fp16 else "False",
         ]
         try:
             proc = subprocess.run(
@@ -275,11 +278,77 @@ def run_seed_vc(
 
 
 def write_metadata(output_dir: Path, rows: list[tuple[str, str]]) -> None:
+    """Write metadata.csv atomically (temp file in the same directory + os.replace).
+
+    Interrupting the run mid-write can therefore never leave a truncated metadata.csv.
+    """
     meta = output_dir / "metadata.csv"
-    with meta.open("w", encoding="utf-8", newline="") as handle:
+    tmp = output_dir / "metadata.csv.tmp"
+    with tmp.open("w", encoding="utf-8", newline="") as handle:
         writer = csv.writer(handle, delimiter="|", lineterminator="\n")
         for utt_id, text in rows:
             writer.writerow([utt_id, text, text])
+        handle.flush()
+        os.fsync(handle.fileno())
+    os.replace(tmp, meta)
+
+
+def format_duration(seconds: float) -> str:
+    seconds = max(0, int(seconds))
+    hours, rem = divmod(seconds, 3600)
+    minutes, secs = divmod(rem, 60)
+    if hours:
+        return f"{hours}h{minutes:02d}m{secs:02d}s"
+    if minutes:
+        return f"{minutes}m{secs:02d}s"
+    return f"{secs}s"
+
+
+class ProgressETA:
+    """Track elapsed time and estimate remaining time for long distillation runs."""
+
+    def __init__(self, total: int) -> None:
+        self.total = max(0, int(total))
+        self.done = 0
+        self.start = time.monotonic()
+
+    def tick(self) -> str:
+        self.done += 1
+        elapsed = time.monotonic() - self.start
+        if self.done > 0 and elapsed > 0:
+            eta = elapsed / self.done * max(self.total - self.done, 0)
+        else:
+            eta = 0.0
+        return (
+            f"({self.done}/{self.total}) elapsed={format_duration(elapsed)} "
+            f"eta={format_duration(eta)}"
+        )
+
+
+def resolve_seedvc_fp16(mode: str, seed_vc_python: str) -> bool:
+    """Decide whether Seed-VC runs with --fp16.
+
+    auto: True only when the Seed-VC interpreter reports a CUDA device (fp16 is
+    about 2x faster there); False on CPU / Apple MPS where fp16 is unsupported or slower.
+    """
+    mode = str(mode).strip().lower()
+    if mode in {"true", "1", "yes"}:
+        return True
+    if mode in {"false", "0", "no"}:
+        return False
+    if mode != "auto":
+        raise SystemExit(f"--seedvc-fp16 must be auto, true or false, got {mode!r}")
+    try:
+        proc = subprocess.run(
+            [seed_vc_python, "-c", "import torch; print(int(torch.cuda.is_available()))"],
+            capture_output=True,
+            text=True,
+            timeout=120,
+        )
+        lines = [ln.strip() for ln in proc.stdout.splitlines() if ln.strip()]
+        return proc.returncode == 0 and bool(lines) and lines[-1] == "1"
+    except Exception:  # noqa: BLE001 - fall back to the safe fp32 path
+        return False
 
 
 def distill(args: argparse.Namespace) -> None:
@@ -295,7 +364,6 @@ def distill(args: argparse.Namespace) -> None:
     vc_dir.mkdir(parents=True, exist_ok=True)
 
     rows = [(make_utt_id(i + 1), text) for i, text in enumerate(corpus)]
-    write_metadata(output_dir, rows)
 
     pending: list[tuple[str, str]] = []
     skipped = 0
@@ -310,6 +378,11 @@ def distill(args: argparse.Namespace) -> None:
                 final_wav.unlink(missing_ok=True)
         pending.append((utt_id, text))
 
+    # Start from the utterances that already have a valid WAV so an interrupted run
+    # never leaves metadata.csv pointing at missing audio.
+    pending_ids = {utt_id for utt_id, _ in pending}
+    write_metadata(output_dir, [(u, t) for u, t in rows if u not in pending_ids])
+
     print(
         f"corpus={len(rows)} pending={len(pending)} resumed={skipped} skip_vc={args.skip_vc} dsp={args.dsp}",
         flush=True,
@@ -318,7 +391,19 @@ def distill(args: argparse.Namespace) -> None:
     tracker = FailureTracker(max_consecutive=10)
     throttle = EdgeThrottle(0.0 if args.tts_backend == "mock" else float(args.tts_delay))
     total_pending = len(pending)
-    done_counter = {"n": 0}
+    tts_progress = ProgressETA(total_pending)
+
+    use_fp16 = False
+    if not args.skip_vc and pending:
+        if not args.ref_audio:
+            raise SystemExit("--ref-audio is required unless --skip-vc is set")
+        use_fp16 = resolve_seedvc_fp16(args.seedvc_fp16, args.seed_vc_python)
+        print(
+            f"[vc] seed-vc fp16={'True' if use_fp16 else 'False'} (mode={args.seedvc_fp16}) "
+            f"f0_condition={args.f0_condition} auto_f0_adjust={args.auto_f0_adjust} "
+            f"semi_tone_shift={args.semi_tone_shift} diffusion_steps={args.diffusion_steps}",
+            flush=True,
+        )
 
     async def _stage1() -> None:
         sem = asyncio.Semaphore(max(1, int(args.concurrency)))
@@ -354,8 +439,7 @@ def distill(args: argparse.Namespace) -> None:
                     tracker.failure(utt_id, "edge-tts", exc)
                     return
                 tracker.success()
-                done_counter["n"] += 1
-                print(f"[tts] {utt_id} ({done_counter['n']}/{total_pending})", flush=True)
+                print(f"[tts] {utt_id} {tts_progress.tick()}", flush=True)
 
         async def _guarded(utt_id: str, text: str) -> None:
             if tracker.systemic:
@@ -367,10 +451,9 @@ def distill(args: argparse.Namespace) -> None:
     if pending:
         asyncio.run(_stage1())
 
-    if not args.skip_vc and pending and not args.ref_audio:
-        raise SystemExit("--ref-audio is required unless --skip-vc is set")
-
     post_consecutive = 0
+    post_progress = ProgressETA(total_pending)
+    kept_ids: set[str] = {utt_id for utt_id, _ in rows if utt_id not in {u for u, _ in pending}}
     for index, (utt_id, _text) in enumerate(pending, start=1):
         if tracker.systemic:
             break
@@ -397,8 +480,9 @@ def distill(args: argparse.Namespace) -> None:
                     length_adjust=args.length_adjust,
                     inference_cfg_rate=args.inference_cfg_rate,
                     retries=args.retries,
+                    fp16=use_fp16,
                 )
-                print(f"[vc] {utt_id}", flush=True)
+                print(f"[vc] {utt_id} {post_progress.tick()}", flush=True)
 
             if args.dsp:
                 process_wav(
@@ -427,7 +511,14 @@ def distill(args: argparse.Namespace) -> None:
                 )
             continue
         post_consecutive = 0
-        print(f"[done] {utt_id} ({index}/{total_pending})", flush=True)
+        kept_ids.add(utt_id)
+        if args.skip_vc:
+            print(f"[done] {utt_id} {post_progress.tick()}", flush=True)
+        else:
+            print(f"[done] {utt_id} ({index}/{total_pending})", flush=True)
+        # Periodically checkpoint metadata.csv (atomically) with the finished utterances.
+        if len(kept_ids) % 50 == 0:
+            write_metadata(output_dir, [(u, t) for u, t in rows if u in kept_ids])
 
     # Keep metadata.csv strictly aligned with the WAVs that actually exist and validate.
     kept_rows: list[tuple[str, str]] = []
@@ -494,6 +585,12 @@ def build_argparser() -> argparse.ArgumentParser:
     p.add_argument("--diffusion-steps", type=int, default=20)
     p.add_argument("--length-adjust", type=float, default=1.0)
     p.add_argument("--inference-cfg-rate", type=float, default=0.7)
+    p.add_argument(
+        "--seedvc-fp16",
+        choices=["auto", "true", "false"],
+        default="auto",
+        help="Seed-VC --fp16: auto (default) enables fp16 only on CUDA; true/false force it",
+    )
     p.add_argument("--dsp", dest="dsp", action="store_true", default=True)
     p.add_argument("--no-dsp", dest="dsp", action="store_false")
     p.add_argument("--air-gain-db", type=float, default=DEFAULT_AIR_GAIN_DB)

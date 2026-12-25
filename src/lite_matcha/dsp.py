@@ -1,10 +1,11 @@
 """Lightweight ffmpeg DSP polish for mobile / headphone playback.
 
-Verified chain:
+Verified chain (07_seedvc_loudnorm_16lufs preset):
   highpass 80 Hz
   +1.5 dB @ 280 Hz (subtle low-mid warmth)
   -1.5 dB @ 3 kHz (soften the 2–4 kHz ear-fatigue band)
-  treble air shelf (default +2.0 dB @ 6.5 kHz)
+  treble air shelf (default +3.0 dB @ 6.5 kHz)
+  gentle compression (acompressor threshold=-20dB ratio=2.5)
   2-pass EBU R128 loudnorm to -16 LUFS / -1.0 dBTP
 
 Output is always 24 kHz mono PCM16 WAV.
@@ -21,7 +22,7 @@ import tempfile
 from pathlib import Path
 
 SAMPLE_RATE = 24000
-DEFAULT_AIR_GAIN_DB = 2.0
+DEFAULT_AIR_GAIN_DB = 3.0
 DEFAULT_TARGET_LUFS = -16.0
 DEFAULT_TRUE_PEAK = -1.0
 DEFAULT_LRA = 7.0
@@ -51,6 +52,7 @@ def build_eq_filters(air_gain_db: float = DEFAULT_AIR_GAIN_DB) -> list[str]:
         "equalizer=f=280:t=q:w=1.0:g=1.5",
         "equalizer=f=3000:t=q:w=1.2:g=-1.5",
         f"treble=g={float(air_gain_db)}:f=6500:t=q:w=0.7",
+        "acompressor=threshold=-20dB:ratio=2.5",
     ]
 
 

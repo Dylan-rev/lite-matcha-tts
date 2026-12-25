@@ -62,7 +62,7 @@ infer:
 
 dsp:
   sample_rate: 24000
-  air_gain_db: 2.0
+  air_gain_db: 3.0
   target_lufs: -16.0
   true_peak: -1.0
 

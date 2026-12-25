@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import os
 from pathlib import Path
 from typing import Any
 
@@ -42,9 +43,29 @@ def warmup_cosine_lambda(step: int, warmup: int, total: int, min_ratio: float = 
 
 
 def save_checkpoint(path: str | Path, payload: dict[str, Any]) -> None:
+    """Atomically write a checkpoint.
+
+    The payload is written to a temporary file in the same directory, flushed and
+    fsynced, and only then swapped into place with os.replace. A reader (inference,
+    export, or resume) therefore never sees a half-written ``last.pt`` while
+    training is still running, and an interrupted save leaves the previous
+    checkpoint intact.
+    """
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    torch.save(payload, path)
+    tmp_path = path.with_name(path.name + ".tmp")
+    try:
+        with open(tmp_path, "wb") as handle:
+            torch.save(payload, handle)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp_path, path)
+    except BaseException:
+        try:
+            tmp_path.unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise
 
 
 def load_checkpoint(path: str | Path, map_location: str | torch.device = "cpu") -> dict[str, Any]:

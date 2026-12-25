@@ -36,7 +36,7 @@ REQUIRED_FILES = {
 
 def should_skip(path: Path, root: Path) -> bool:
     rel = path.relative_to(root)
-    if any(part in EXCLUDE_DIR_Names_safe(rel.parts) for part in rel.parts):
+    if any(part in EXCLUDE_DIR_NAMES or part.endswith(".egg-info") for part in rel.parts):
         return True
     if path.name in EXCLUDE_FILE_NAMES:
         return True

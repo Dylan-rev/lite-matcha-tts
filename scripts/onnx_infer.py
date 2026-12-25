@@ -156,8 +156,13 @@ def main() -> None:
     parser.add_argument("--out", type=str, default="outputs/onnx_infer.wav")
     parser.add_argument("--fp32", action="store_true", help="Use FP32 ONNX instead of INT8")
     parser.add_argument("--n-timesteps", type=int, default=None)
-    parser.add_argument("--dsp", action="store_true")
-    parser.add_argument("--air-gain-db", type=float, default=2.0)
+    parser.add_argument(
+        "--dsp",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Apply the DSP preset (default: on; disable with --no-dsp)",
+    )
+    parser.add_argument("--air-gain-db", type=float, default=3.0)
     parser.add_argument("--target-lufs", type=float, default=-16.0)
     args = parser.parse_args()
 

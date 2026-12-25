@@ -137,5 +137,5 @@ fi
 
 echo
 echo "Setup complete. Next:"
-echo "  ./run.sh quickstart"
-echo "  ./run.sh full --corpus data/corpus_starter.txt --skip-vc"
+echo "  bash run.sh quickstart"
+echo "  bash run.sh full --corpus data/corpus_pro.txt --ref-audio 00_ref_vocal_clip.wav --work-dir runs/my_custom_voice"

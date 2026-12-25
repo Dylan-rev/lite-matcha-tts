@@ -207,7 +207,12 @@ def cmd_full(args: argparse.Namespace) -> None:
         "--output-dir",
         str(distilled),
     ]
-    if args.skip_vc or not args.ref_audio:
+    if not args.skip_vc and not args.ref_audio:
+        raise SystemExit(
+            "full 需要 --ref-audio <参考人声.wav> 来克隆目标音色；"
+            "如果只想用基础 AvaNeural 音色，请显式加上 --skip-vc。"
+        )
+    if args.skip_vc:
         distill_cmd.append("--skip-vc")
     else:
         distill_cmd.extend(
@@ -319,8 +324,7 @@ def cmd_speak(args: argparse.Namespace) -> None:
         "--device",
         "auto",
     ]
-    if args.dsp:
-        cmd.append("--dsp")
+    cmd.append("--dsp" if args.dsp else "--no-dsp")
     run_cmd(cmd)
 
 
@@ -359,7 +363,12 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("text")
     s.add_argument("--ckpt", required=True)
     s.add_argument("--out", default="outputs/speak.wav")
-    s.add_argument("--dsp", action="store_true")
+    s.add_argument(
+        "--dsp",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Apply the DSP preset (default: on; disable with --no-dsp)",
+    )
     s.set_defaults(func=cmd_speak)
 
     e = sub.add_parser("export", help="Export a mobile ONNX bundle")

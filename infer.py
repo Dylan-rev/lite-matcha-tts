@@ -27,8 +27,13 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--vocoder", type=str, default="auto", choices=["auto", "vocos", "griffinlim"])
     p.add_argument("--device", type=str, default="auto")
     p.add_argument("--use-ema", action="store_true", default=True)
-    p.add_argument("--dsp", action="store_true", help="Apply mobile DSP + loudness polish")
-    p.add_argument("--air-gain-db", type=float, default=2.0)
+    p.add_argument(
+        "--dsp",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Apply the 07_seedvc_loudnorm_16lufs DSP preset (default: on; disable with --no-dsp)",
+    )
+    p.add_argument("--air-gain-db", type=float, default=3.0)
     p.add_argument("--target-lufs", type=float, default=-16.0)
     return p.parse_args()
 

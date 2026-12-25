@@ -13,6 +13,7 @@ build/
 /data/*
 !/data/sample_corpus.txt
 !/data/corpus_starter.txt
+!/data/corpus_pro.txt
 /datasets/
 outputs/
 logs/
