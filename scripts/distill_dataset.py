@@ -21,6 +21,7 @@ import os
 import shutil
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -108,11 +109,16 @@ def synthesize_edge_tts(
     voice: str,
     rate: str,
     retries: int,
+    throttle: "EdgeThrottle | None" = None,
+    label: str = "",
 ) -> None:
     last_error: Exception | None = None
     tmp_mp3 = dest_wav.with_suffix(".mp3")
+    retries = max(1, int(retries))
     for attempt in range(1, retries + 1):
         try:
+            if throttle is not None:
+                throttle.wait()
             asyncio.run(_edge_tts_save(text, voice, rate, tmp_mp3))
             convert_to_wav_24k(tmp_mp3, dest_wav)
             validate_wav(dest_wav)
@@ -122,8 +128,74 @@ def synthesize_edge_tts(
             last_error = exc
             tmp_mp3.unlink(missing_ok=True)
             dest_wav.unlink(missing_ok=True)
-            time.sleep(min(2 ** (attempt - 1), 8))
-    raise RuntimeError(f"edge-tts failed after {retries} retries: {last_error}")
+            if attempt < retries:
+                delay = min(2 ** attempt, 20)
+                print(
+                    f"[tts] {label or dest_wav.stem} attempt {attempt}/{retries} failed: "
+                    f"{type(exc).__name__}: {exc}; retrying in {delay}s",
+                    flush=True,
+                )
+                time.sleep(delay)
+            else:
+                print(
+                    f"[tts] {label or dest_wav.stem} attempt {attempt}/{retries} failed: "
+                    f"{type(exc).__name__}: {exc}",
+                    flush=True,
+                )
+    raise RuntimeError(f"edge-tts failed after {retries} attempts: {last_error}")
+
+
+class EdgeThrottle:
+    """Space out live edge-tts calls across worker threads to avoid rate limits."""
+
+    def __init__(self, delay: float) -> None:
+        self.delay = max(0.0, float(delay))
+        self._lock = threading.Lock()
+        self._next_allowed = 0.0
+
+    def wait(self) -> None:
+        if self.delay <= 0:
+            return
+        with self._lock:
+            now = time.monotonic()
+            sleep_for = self._next_allowed - now
+            if sleep_for > 0:
+                time.sleep(sleep_for)
+                now = time.monotonic()
+            self._next_allowed = now + self.delay
+
+
+class FailureTracker:
+    """Track per-utterance failures; flag a systemic outage after N consecutive failures."""
+
+    def __init__(self, max_consecutive: int = 10) -> None:
+        self.max_consecutive = max_consecutive
+        self.consecutive = 0
+        self.failed: dict[str, str] = {}
+        self.systemic = False
+        self._lock = threading.Lock()
+
+    def success(self) -> None:
+        with self._lock:
+            self.consecutive = 0
+
+    def failure(self, utt_id: str, stage: str, exc: BaseException) -> None:
+        with self._lock:
+            self.failed[utt_id] = f"{stage}: {exc}"
+            self.consecutive += 1
+            count = self.consecutive
+            if count >= self.max_consecutive:
+                self.systemic = True
+        print(
+            f"[warn] 跳过 {utt_id}：{stage} 重试后仍失败（连续失败 {count} 条）：{exc}",
+            flush=True,
+        )
+        if count >= self.max_consecutive:
+            print(
+                f"[error] 已连续 {count} 条合成失败，疑似 edge-tts 被限流或网络不可用，停止蒸馏。"
+                "已生成的音频会保留，稍后重新运行会自动断点续跑。",
+                flush=True,
+            )
 
 
 def run_seed_vc(
@@ -238,7 +310,15 @@ def distill(args: argparse.Namespace) -> None:
                 final_wav.unlink(missing_ok=True)
         pending.append((utt_id, text))
 
-    print(f"corpus={len(rows)} pending={len(pending)} resumed={skipped} skip_vc={args.skip_vc} dsp={args.dsp}")
+    print(
+        f"corpus={len(rows)} pending={len(pending)} resumed={skipped} skip_vc={args.skip_vc} dsp={args.dsp}",
+        flush=True,
+    )
+
+    tracker = FailureTracker(max_consecutive=10)
+    throttle = EdgeThrottle(0.0 if args.tts_backend == "mock" else float(args.tts_delay))
+    total_pending = len(pending)
+    done_counter = {"n": 0}
 
     async def _stage1() -> None:
         sem = asyncio.Semaphore(max(1, int(args.concurrency)))
@@ -252,69 +332,130 @@ def distill(args: argparse.Namespace) -> None:
                 except Exception:
                     dest.unlink(missing_ok=True)
             async with sem:
+                if tracker.systemic:
+                    return
                 if args.tts_backend == "mock":
                     write_tone_wav(dest, text)
                     validate_wav(dest)
-                    print(f"[tts:mock] {utt_id}")
+                    print(f"[tts:mock] {utt_id}", flush=True)
                     return
-                await asyncio.to_thread(
-                    synthesize_edge_tts,
-                    text,
-                    dest,
-                    voice=args.voice,
-                    rate=args.rate,
-                    retries=args.retries,
-                )
-                print(f"[tts] {utt_id}")
+                try:
+                    await asyncio.to_thread(
+                        synthesize_edge_tts,
+                        text,
+                        dest,
+                        voice=args.voice,
+                        rate=args.rate,
+                        retries=args.retries,
+                        throttle=throttle,
+                        label=utt_id,
+                    )
+                except Exception as exc:  # noqa: BLE001 - skip this utterance, keep going
+                    tracker.failure(utt_id, "edge-tts", exc)
+                    return
+                tracker.success()
+                done_counter["n"] += 1
+                print(f"[tts] {utt_id} ({done_counter['n']}/{total_pending})", flush=True)
 
-        await asyncio.gather(*[_one(utt_id, text) for utt_id, text in pending])
+        async def _guarded(utt_id: str, text: str) -> None:
+            if tracker.systemic:
+                return
+            await _one(utt_id, text)
+
+        await asyncio.gather(*[_guarded(utt_id, text) for utt_id, text in pending])
 
     if pending:
         asyncio.run(_stage1())
 
-    for utt_id, _text in pending:
-        base_wav = base_dir / f"{utt_id}.wav"
-        validate_wav(base_wav)
-        converted = vc_dir / f"{utt_id}.wav"
-        if args.skip_vc:
-            convert_to_wav_24k(base_wav, converted)
-        else:
-            if not args.ref_audio:
-                raise SystemExit("--ref-audio is required unless --skip-vc is set")
-            run_seed_vc(
-                base_wav,
-                converted,
-                ref_audio=Path(args.ref_audio),
-                seed_vc_dir=Path(args.seed_vc_dir),
-                seed_vc_python=args.seed_vc_python,
-                f0_condition=args.f0_condition,
-                auto_f0_adjust=args.auto_f0_adjust,
-                semi_tone_shift=args.semi_tone_shift,
-                diffusion_steps=args.diffusion_steps,
-                length_adjust=args.length_adjust,
-                inference_cfg_rate=args.inference_cfg_rate,
-                retries=args.retries,
-            )
-            print(f"[vc] {utt_id}")
+    if not args.skip_vc and pending and not args.ref_audio:
+        raise SystemExit("--ref-audio is required unless --skip-vc is set")
 
+    post_consecutive = 0
+    for index, (utt_id, _text) in enumerate(pending, start=1):
+        if tracker.systemic:
+            break
+        if utt_id in tracker.failed:
+            continue
         final_wav = wav_dir / f"{utt_id}.wav"
-        if args.dsp:
-            process_wav(
-                converted,
-                final_wav,
-                air_gain_db=args.air_gain_db,
-                target_lufs=args.target_lufs,
-            )
-            print(f"[dsp] {utt_id}")
-        else:
-            convert_to_wav_24k(converted, final_wav)
-        validate_wav(final_wav)
-        print(f"[done] {utt_id}")
+        try:
+            base_wav = base_dir / f"{utt_id}.wav"
+            validate_wav(base_wav)
+            converted = vc_dir / f"{utt_id}.wav"
+            if args.skip_vc:
+                convert_to_wav_24k(base_wav, converted)
+            else:
+                run_seed_vc(
+                    base_wav,
+                    converted,
+                    ref_audio=Path(args.ref_audio),
+                    seed_vc_dir=Path(args.seed_vc_dir),
+                    seed_vc_python=args.seed_vc_python,
+                    f0_condition=args.f0_condition,
+                    auto_f0_adjust=args.auto_f0_adjust,
+                    semi_tone_shift=args.semi_tone_shift,
+                    diffusion_steps=args.diffusion_steps,
+                    length_adjust=args.length_adjust,
+                    inference_cfg_rate=args.inference_cfg_rate,
+                    retries=args.retries,
+                )
+                print(f"[vc] {utt_id}", flush=True)
 
-    # Final integrity check for the whole split, including resumed files.
-    for utt_id, _text in rows:
-        validate_wav(wav_dir / f"{utt_id}.wav")
-    print(f"wrote LJSpeech-compatible dataset to {output_dir}")
+            if args.dsp:
+                process_wav(
+                    converted,
+                    final_wav,
+                    air_gain_db=args.air_gain_db,
+                    target_lufs=args.target_lufs,
+                )
+                print(f"[dsp] {utt_id}", flush=True)
+            else:
+                convert_to_wav_24k(converted, final_wav)
+            validate_wav(final_wav)
+        except Exception as exc:  # noqa: BLE001 - skip this utterance, keep going
+            final_wav.unlink(missing_ok=True)
+            tracker.failed[utt_id] = f"post: {exc}"
+            post_consecutive += 1
+            print(
+                f"[warn] 跳过 {utt_id}：转换/后处理失败（连续失败 {post_consecutive} 条）：{exc}",
+                flush=True,
+            )
+            if post_consecutive >= 10:
+                tracker.systemic = True
+                print(
+                    f"[error] 已连续 {post_consecutive} 条后处理失败，停止蒸馏。已生成的音频会保留。",
+                    flush=True,
+                )
+            continue
+        post_consecutive = 0
+        print(f"[done] {utt_id} ({index}/{total_pending})", flush=True)
+
+    # Keep metadata.csv strictly aligned with the WAVs that actually exist and validate.
+    kept_rows: list[tuple[str, str]] = []
+    for utt_id, text in rows:
+        final_wav = wav_dir / f"{utt_id}.wav"
+        try:
+            validate_wav(final_wav)
+        except Exception:
+            final_wav.unlink(missing_ok=True)
+            continue
+        kept_rows.append((utt_id, text))
+    write_metadata(output_dir, kept_rows)
+
+    skipped_failed = len(rows) - len(kept_rows)
+    if tracker.systemic:
+        raise SystemExit(
+            f"蒸馏中止：连续多条失败。已保留 {len(kept_rows)}/{len(rows)} 条有效音频在 {output_dir}，"
+            "稍后重新运行即可断点续跑。"
+        )
+    if not kept_rows:
+        raise SystemExit(f"蒸馏失败：没有任何一条音频成功生成（{output_dir}）。请检查网络或 edge-tts 是否可用。")
+    if skipped_failed:
+        print(
+            f"[warn] 共跳过 {skipped_failed} 条失败的语句；metadata.csv 只保留 {len(kept_rows)} 条有效音频。"
+            "重新运行会再次尝试这些失败的语句。",
+            flush=True,
+        )
+    print(f"wrote LJSpeech-compatible dataset to {output_dir} ({len(kept_rows)} utterances)", flush=True)
 
 
 def str2bool(value: str | bool) -> bool:
@@ -335,7 +476,13 @@ def build_argparser() -> argparse.ArgumentParser:
     p.add_argument("--voice", type=str, default="en-US-AvaNeural")
     p.add_argument("--rate", type=str, default="-8%")
     p.add_argument("--concurrency", type=int, default=4)
-    p.add_argument("--retries", type=int, default=3)
+    p.add_argument("--retries", type=int, default=6)
+    p.add_argument(
+        "--tts-delay",
+        type=float,
+        default=0.15,
+        help="Seconds to space out live edge-tts calls (ignored for the mock backend)",
+    )
     p.add_argument("--tts-backend", choices=["edge", "mock"], default="edge")
     p.add_argument("--skip-vc", action="store_true", help="Skip Seed-VC and keep the base TTS voice")
     p.add_argument("--ref-audio", type=str, default=None, help="Target speaker reference WAV for Seed-VC")

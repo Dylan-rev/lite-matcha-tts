@@ -44,6 +44,7 @@ def run_cmd(args: list[str], cwd: Path | None = None) -> None:
     print("+", " ".join(args), flush=True)
     env = os.environ.copy()
     env["PYTHONPATH"] = str(SRC_ROOT) + os.pathsep + env.get("PYTHONPATH", "")
+    env["PYTHONUNBUFFERED"] = "1"
     proc = subprocess.run(args, cwd=str(cwd or REPO_ROOT), env=env)
     if proc.returncode != 0:
         raise SystemExit(proc.returncode)
