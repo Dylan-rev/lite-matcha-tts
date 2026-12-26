@@ -21,7 +21,14 @@ from lite_matcha.models.matcha import build_model, count_parameters
 from lite_matcha.symbols import VOCAB_SIZE
 from lite_matcha.utils.config import load_config, save_config
 from lite_matcha.utils.device import amp_dtype, describe_device, get_device
-from lite_matcha.utils.training import ModelEMA, load_checkpoint, save_checkpoint, warmup_cosine_lambda
+from lite_matcha.utils.training import (
+    ModelEMA,
+    load_checkpoint,
+    resolve_keep_last_checkpoints,
+    rotate_step_checkpoints,
+    save_checkpoint,
+    warmup_cosine_lambda,
+)
 from lite_matcha.vocoder import Vocoder
 
 
@@ -249,10 +256,10 @@ def main() -> None:
                 }
                 save_checkpoint(ckpt_dir / f"step_{step:07d}.pt", payload)
                 save_checkpoint(ckpt_dir / "last.pt", payload)
-                keep = int(cfg["train"].get("keep_last", 5))
-                saved = sorted(ckpt_dir.glob("step_*.pt"))
-                for old in saved[:-keep]:
-                    old.unlink(missing_ok=True)
+                keep = resolve_keep_last_checkpoints(cfg["train"])
+                removed = rotate_step_checkpoints(ckpt_dir, keep)
+                if removed:
+                    print(f"[ckpt] pruned {len(removed)} old step checkpoint(s), keeping newest {keep}")
 
     pbar.close()
     writer.close()

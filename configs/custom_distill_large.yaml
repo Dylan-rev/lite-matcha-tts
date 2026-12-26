@@ -54,7 +54,8 @@ train:
   log_every: 50
   val_every: 1000
   save_every: 1000
-  keep_last: 5
+  # Keep only the newest N step_*.pt files (best.pt / last.pt are never deleted). 0 = keep all.
+  keep_last_checkpoints: 5
   device: auto
 
 infer:

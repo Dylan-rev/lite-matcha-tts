@@ -235,7 +235,14 @@ def main() -> None:
     parser.add_argument("--text", type=str, required=True)
     parser.add_argument("--out", type=str, default="outputs/onnx_infer.wav")
     parser.add_argument("--fp32", action="store_true", help="Use FP32 ONNX instead of INT8")
-    parser.add_argument("--n-timesteps", type=int, default=None)
+    parser.add_argument(
+        "--n-timesteps",
+        "--steps",
+        dest="n_timesteps",
+        type=int,
+        default=16,
+        help="CFM Euler ODE steps (default: 16)",
+    )
     parser.add_argument(
         "--length-scale",
         type=float,
@@ -246,7 +253,7 @@ def main() -> None:
         "--speed-preset",
         choices=list(SPEED_PRESETS),
         default="normal",
-        help="slow=1.25, word=1.18 (slow word reading), normal=1.0, fast=0.90",
+        help="slow=1.30, word=1.20 (slow word reading), normal=1.07, fast=0.95",
     )
     parser.add_argument(
         "--no-chunk",
@@ -264,7 +271,16 @@ def main() -> None:
         "--dsp",
         action=argparse.BooleanOptionalAction,
         default=True,
-        help="Apply the DSP preset (default: on; disable with --no-dsp)",
+        help="Apply DSP post-processing (default: on; disable with --no-dsp)",
+    )
+    parser.add_argument(
+        "--dsp-mode",
+        choices=["loudnorm", "full"],
+        default="loudnorm",
+        help=(
+            "loudnorm (default): only -16 LUFS / -1 dBTP loudness normalization, because the "
+            "training targets already carry the EQ; full: the complete 07_seedvc_loudnorm_16lufs EQ chain"
+        ),
     )
     parser.add_argument("--air-gain-db", type=float, default=3.0)
     parser.add_argument("--target-lufs", type=float, default=-16.0)
@@ -305,7 +321,7 @@ def main() -> None:
     if args.dsp:
         from lite_matcha.dsp import process_wav
 
-        process_wav(out, out, air_gain_db=args.air_gain_db, target_lufs=args.target_lufs)
+        process_wav(out, out, air_gain_db=args.air_gain_db, target_lufs=args.target_lufs, mode=args.dsp_mode)
     duration = max(len(wav) / float(sample_rate), 1e-6)
     print(
         f"wrote {out}  vocoder={vocoder_used}  chunks={len(chunks)}  length_scale={length_scale}  "

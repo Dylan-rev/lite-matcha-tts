@@ -485,11 +485,13 @@ def distill(args: argparse.Namespace) -> None:
                 print(f"[vc] {utt_id} {post_progress.tick()}", flush=True)
 
             if args.dsp:
+                # Training targets keep the full 07_seedvc_loudnorm_16lufs EQ profile.
                 process_wav(
                     converted,
                     final_wav,
                     air_gain_db=args.air_gain_db,
                     target_lufs=args.target_lufs,
+                    mode="full",
                 )
                 print(f"[dsp] {utt_id}", flush=True)
             else:

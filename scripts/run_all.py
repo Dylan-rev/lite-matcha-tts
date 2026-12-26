@@ -253,6 +253,8 @@ def cmd_full(args: argparse.Namespace) -> None:
                 os.environ.get("SEEDVC_DIR", "third_party/seed-vc"),
                 "--seed-vc-python",
                 os.environ.get("SEEDVC_PYTHON", python_exe()),
+                "--semi-tone-shift",
+                str(args.semi_tone_shift),
             ]
         )
     run_cmd(distill_cmd)
@@ -339,7 +341,9 @@ def cmd_full(args: argparse.Namespace) -> None:
                 str(samples / f"demo_{i}.wav"),
                 "--device",
                 "auto",
-                "--dsp",
+                "--dsp" if args.dsp else "--no-dsp",
+                "--dsp-mode",
+                args.dsp_mode,
             ]
         )
     print(f"Full pipeline finished. Bundle: {bundle}")
@@ -360,6 +364,7 @@ def cmd_speak(args: argparse.Namespace) -> None:
         "auto",
     ]
     cmd.append("--dsp" if args.dsp else "--no-dsp")
+    cmd.extend(["--dsp-mode", args.dsp_mode])
     cmd.extend(["--speed-preset", args.speed_preset])
     if args.length_scale is not None:
         cmd.extend(["--length-scale", str(args.length_scale)])
@@ -408,6 +413,24 @@ def build_parser() -> argparse.ArgumentParser:
         help="base: configs/custom_distill.yaml (~12M); large: configs/custom_distill_large.yaml (~32M)",
     )
     f.add_argument("--config", default=None, help="Training config path; overrides --model-size")
+    f.add_argument(
+        "--semi-tone-shift",
+        type=int,
+        default=2,
+        help="Seed-VC pitch shift in semitones for distillation (default: 2)",
+    )
+    f.add_argument(
+        "--dsp",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Apply DSP to the demo samples (default: on; disable with --no-dsp)",
+    )
+    f.add_argument(
+        "--dsp-mode",
+        choices=["loudnorm", "full"],
+        default="loudnorm",
+        help="Demo sample DSP: loudnorm (default, loudness only) or full (EQ chain)",
+    )
     f.set_defaults(func=cmd_full)
 
     s = sub.add_parser("speak", help="Synthesize one utterance")
@@ -418,7 +441,13 @@ def build_parser() -> argparse.ArgumentParser:
         "--dsp",
         action=argparse.BooleanOptionalAction,
         default=True,
-        help="Apply the DSP preset (default: on; disable with --no-dsp)",
+        help="Apply DSP post-processing (default: on; disable with --no-dsp)",
+    )
+    s.add_argument(
+        "--dsp-mode",
+        choices=["loudnorm", "full"],
+        default="loudnorm",
+        help="loudnorm (default, loudness only) or full (complete EQ chain)",
     )
     s.add_argument("--speed-preset", choices=["slow", "word", "normal", "fast"], default="normal")
     s.add_argument("--length-scale", type=float, default=None, help="Overrides --speed-preset when set")

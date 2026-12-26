@@ -16,11 +16,14 @@ PAUSE_CLAUSE = 0.11
 PAUSE_SENTENCE = 0.22
 PAUSE_PARAGRAPH = 0.35
 
+# Calibrated from acoustic measurements of the step-220,200 checkpoint, which
+# spoke about 5-10% faster than the training targets. normal=1.07 brings the
+# syllable rate back to about 5.0 syl/s.
 SPEED_PRESETS: dict[str, float] = {
-    "slow": 1.25,
-    "word": 1.18,
-    "normal": 1.0,
-    "fast": 0.90,
+    "slow": 1.30,
+    "word": 1.20,
+    "normal": 1.07,
+    "fast": 0.95,
 }
 
 ABBREVIATIONS = {
@@ -49,7 +52,7 @@ _CLOSERS = "\"'\u201d\u2019)]"
 
 
 def resolve_length_scale(preset: str | None, length_scale: float | None) -> float:
-    """Explicit length_scale wins; otherwise the preset; otherwise normal (1.0)."""
+    """Explicit length_scale wins; otherwise the preset; otherwise normal."""
     if length_scale is not None:
         if length_scale <= 0:
             raise ValueError(f"length_scale must be positive, got {length_scale}")

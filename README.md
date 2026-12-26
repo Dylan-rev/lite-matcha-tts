@@ -35,7 +35,7 @@ Seed-VC 默认参数与已验证的锁音高设置一致：
 
 ### 内置听感预设
 
-蒸馏和推理默认使用同一条 DSP 链，对应 `07_seedvc_loudnorm_16lufs` 的设置：
+蒸馏默认使用完整 DSP 链，对应 `07_seedvc_loudnorm_16lufs` 的设置：
 
 - 80 Hz 高通
 - 280 Hz +1.5 dB
@@ -44,7 +44,13 @@ Seed-VC 默认参数与已验证的锁音高设置一致：
 - `acompressor` threshold=-20dB，ratio=2.5
 - 两遍 loudnorm，目标 -16 LUFS / -1.0 dBTP
 
-`infer.py`、`scripts/onnx_infer.py` 和 `run.sh speak` 默认开启这套处理，用 `--no-dsp` 关闭。`--dsp` 仍然接受。
+蒸馏脚本 `scripts/distill_dataset.py` 生成训练目标时使用 `mode="full"`，保留上述完整链路。
+
+推理默认只做响度归一化，不再重复叠加 EQ 和高频搁架，避免训练目标已经处理过的 6.5 kHz 提升被再次叠加而造成齿音过亮。`infer.py`、`scripts/onnx_infer.py` 和 `run.sh speak` / `run.sh full` 的行为如下：
+
+- 默认 `--dsp --dsp-mode loudnorm`：只做两遍 loudnorm，目标 -16 LUFS / -1 dBTP。
+- `--dsp-mode full`：重新应用完整 EQ、压缩和 loudnorm 链，适合未经过 DSP 的旧 checkpoint 或未处理音频。
+- `--no-dsp`：完全关闭推理后的 DSP。
 
 ## 快速自检
 
@@ -78,6 +84,12 @@ python scripts/build_corpus_ultra.py --tatoeba /path/to/sentences.csv
 
 ## 训练与续训
 
+v2 从原始数据重新训练增强版：
+
+```bash
+bash run.sh full --model-size large --corpus data/corpus_ultra.txt --semi-tone-shift 2 --work-dir runs/hattie_v2
+```
+
 ```bash
 python scripts/prepare_ljspeech.py --ljspeech-dir runs/my_custom_voice/distilled --output-dir runs/my_custom_voice/processed
 python train.py --config configs/custom_distill.yaml \
@@ -89,7 +101,9 @@ python train.py --config configs/custom_distill.yaml \
 
 ```bash
 bash run.sh full --corpus data/corpus_ultra.txt --model-size large --work-dir runs/hattie_ultra
-```checkpoint 先写到同目录的 `last.pt.tmp`，刷盘后再 `os.replace` 成 `last.pt`，训练过程中读取 `last.pt` 不会读到写了一半的文件。
+```
+
+checkpoint 先写到同目录的 `last.pt.tmp`，刷盘后再 `os.replace` 成 `last.pt`，训练过程中读取 `last.pt` 不会读到写了一半的文件。
 
 完整 LJSpeech 训练：
 
@@ -108,7 +122,7 @@ python infer.py --checkpoint runs/my_custom_voice/train/checkpoints/last.pt \
 
 长文本默认按段落和句末标点（`. ? ! ;`）切开，逐句合成后再拼接：句子之间停 0.22 秒，段落之间停 0.35 秒。超过 26 个词的句子会在逗号、冒号或 `and`、`but`、`because` 等连词附近再切开，停 0.11 秒。`Mr.`、`Dr.`、`e.g.`、`U.S.`、`J. K.` 这类缩写和 `3.14` 这样的小数不会被切开。拼接处有 5 ms 淡入淡出，避免爆音。`--no-chunk` 关闭切分，`--max-chunk-words` 调整长句阈值。
 
-`--speed-preset` 可选 `slow`（1.25）、`word`（1.18，适合单词慢读）、`normal`（1.0）和 `fast`（0.90），数值是时长倍率。显式给出 `--length-scale` 时以它为准。这些选项在 `infer.py`、`scripts/onnx_infer.py` 和 `run.sh speak` 中一致。
+`--speed-preset` 可选 `slow`（1.30）、`word`（1.20，适合单词慢读）、`normal`（1.07）和 `fast`（0.95），数值是时长倍率。显式给出 `--length-scale` 时以它为准。这些选项在 `infer.py`、`scripts/onnx_infer.py` 和 `run.sh speak` 中一致。
 
 ```bash
 python infer.py --checkpoint runs/hattie_pro/train/checkpoints/last.pt --speed-preset word \

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 import os
+import re
 from pathlib import Path
 from typing import Any
 
@@ -73,3 +74,55 @@ def load_checkpoint(path: str | Path, map_location: str | torch.device = "cpu") 
         return torch.load(path, map_location=map_location, weights_only=False)
     except TypeError:
         return torch.load(path, map_location=map_location)
+
+
+_STEP_CKPT_RE = re.compile(r"^step_(\d+)\.pt$")
+DEFAULT_KEEP_LAST_CHECKPOINTS = 5
+
+
+def resolve_keep_last_checkpoints(train_cfg: dict[str, Any] | None) -> int | None:
+    """Read the checkpoint retention setting from the ``train`` config section.
+
+    ``keep_last_checkpoints`` wins; the older ``keep_last`` key is used when the
+    new key is absent; otherwise the default is 5. ``0``, a negative value or
+    ``None`` (when the key is present) means keep every ``step_*.pt``.
+    """
+    cfg = train_cfg or {}
+    if "keep_last_checkpoints" in cfg:
+        value = cfg.get("keep_last_checkpoints")
+    elif "keep_last" in cfg:
+        value = cfg.get("keep_last")
+    else:
+        value = DEFAULT_KEEP_LAST_CHECKPOINTS
+    if value is None:
+        return None
+    keep = int(value)
+    return keep if keep > 0 else None
+
+
+def rotate_step_checkpoints(ckpt_dir: str | Path, keep_last_checkpoints: int | None) -> list[Path]:
+    """Delete older ``step_*.pt`` files so only the newest ``keep_last_checkpoints`` remain.
+
+    ``best.pt``, ``last.pt`` and any other file are never touched. ``None`` or a
+    value <= 0 keeps everything. Returns the deleted paths.
+    """
+    if keep_last_checkpoints is None or int(keep_last_checkpoints) <= 0:
+        return []
+    keep = int(keep_last_checkpoints)
+    ckpt_dir = Path(ckpt_dir)
+    if not ckpt_dir.is_dir():
+        return []
+    steps: list[tuple[int, Path]] = []
+    for path in ckpt_dir.iterdir():
+        match = _STEP_CKPT_RE.match(path.name)
+        if match and path.is_file():
+            steps.append((int(match.group(1)), path))
+    steps.sort(key=lambda item: item[0])
+    removed: list[Path] = []
+    for _, old in steps[: max(len(steps) - keep, 0)]:
+        try:
+            old.unlink()
+            removed.append(old)
+        except FileNotFoundError:
+            pass
+    return removed

@@ -26,6 +26,8 @@ DEFAULT_AIR_GAIN_DB = 3.0
 DEFAULT_TARGET_LUFS = -16.0
 DEFAULT_TRUE_PEAK = -1.0
 DEFAULT_LRA = 7.0
+DSP_MODES = ("full", "loudnorm")
+DEFAULT_MODE = "full"
 
 _JSON_RE = re.compile(r"\{[^{}]*\"input_i\"[^{}]*\}", re.DOTALL)
 
@@ -44,6 +46,25 @@ def require_ffmpeg() -> str:
             "On Windows: winget install ffmpeg, then reopen the terminal."
         )
     return exe
+
+
+def normalize_mode(mode: str | None) -> str:
+    """Validate a DSP mode name: "full" (EQ + compression + loudnorm) or "loudnorm"."""
+    value = DEFAULT_MODE if mode is None else str(mode).strip().lower()
+    if value not in DSP_MODES:
+        raise ValueError(f"unknown DSP mode {mode!r}; choose from {', '.join(DSP_MODES)}")
+    return value
+
+
+def build_filters(mode: str = DEFAULT_MODE, air_gain_db: float = DEFAULT_AIR_GAIN_DB) -> list[str]:
+    """Filters applied before loudnorm for the given mode.
+
+    "full" returns the 07_seedvc_loudnorm_16lufs EQ/compression chain.
+    "loudnorm" returns an empty list: no EQ, no treble boost, no compression.
+    """
+    if normalize_mode(mode) == "loudnorm":
+        return []
+    return build_eq_filters(air_gain_db)
 
 
 def build_eq_filters(air_gain_db: float = DEFAULT_AIR_GAIN_DB) -> list[str]:
@@ -154,8 +175,9 @@ def measure_loudnorm(
     target_lufs: float = DEFAULT_TARGET_LUFS,
     true_peak: float = DEFAULT_TRUE_PEAK,
     lra: float = DEFAULT_LRA,
+    mode: str = DEFAULT_MODE,
 ) -> dict[str, str]:
-    filters = build_eq_filters(air_gain_db) + [
+    filters = build_filters(mode, air_gain_db) + [
         f"loudnorm=I={target_lufs}:TP={true_peak}:LRA={lra}:print_format=json"
     ]
     proc = _run_ffmpeg(
@@ -182,8 +204,17 @@ def process_wav(
     true_peak: float = DEFAULT_TRUE_PEAK,
     lra: float = DEFAULT_LRA,
     sample_rate: int = SAMPLE_RATE,
+    mode: str = DEFAULT_MODE,
 ) -> Path:
-    """Apply the mobile DSP + 2-pass loudness chain and write 24 kHz mono PCM16."""
+    """Apply the DSP chain and write 24 kHz mono PCM16.
+
+    mode="full" (default, used for distillation targets): the full
+    07_seedvc_loudnorm_16lufs chain (EQ, treble shelf, compression, 2-pass loudnorm).
+    mode="loudnorm": only the 2-pass loudnorm (-16 LUFS / -1 dBTP). Use this at
+    inference time when the model was trained on targets that already carry the
+    EQ, so the +3 dB treble shelf is not applied twice.
+    """
+    mode = normalize_mode(mode)
     require_ffmpeg()
     src = Path(input_path)
     if not src.exists():
@@ -197,9 +228,10 @@ def process_wav(
         target_lufs=target_lufs,
         true_peak=true_peak,
         lra=lra,
+        mode=mode,
     )
     loudnorm = _loudnorm_filter(stats, target_lufs=target_lufs, true_peak=true_peak, lra=lra)
-    filters = build_eq_filters(air_gain_db) + [loudnorm, f"aresample={sample_rate}"]
+    filters = build_filters(mode, air_gain_db) + [loudnorm, f"aresample={sample_rate}"]
 
     with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as tmp:
         tmp_path = Path(tmp.name)
@@ -225,6 +257,11 @@ def process_wav(
         if tmp_path.exists() and tmp_path != dst:
             tmp_path.unlink(missing_ok=True)
     return dst
+
+
+# Backwards-compatible aliases.
+process_audio = process_wav
+apply_dsp = process_wav
 
 
 def convert_to_wav_24k(input_path: str | Path, output_path: str | Path) -> Path:
@@ -257,12 +294,14 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("output")
     parser.add_argument("--air-gain-db", type=float, default=DEFAULT_AIR_GAIN_DB)
     parser.add_argument("--target-lufs", type=float, default=DEFAULT_TARGET_LUFS)
+    parser.add_argument("--mode", choices=list(DSP_MODES), default=DEFAULT_MODE)
     args = parser.parse_args(argv)
     out = process_wav(
         args.input,
         args.output,
         air_gain_db=args.air_gain_db,
         target_lufs=args.target_lufs,
+        mode=args.mode,
     )
     print(f"wrote {out}")
 

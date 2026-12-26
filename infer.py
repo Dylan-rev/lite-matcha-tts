@@ -29,7 +29,14 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--checkpoint", type=str, required=True)
     p.add_argument("--text", type=str, required=True, help="English word, sentence, or paragraph")
     p.add_argument("--out", type=str, default="outputs/infer.wav")
-    p.add_argument("--n-timesteps", type=int, default=6)
+    p.add_argument(
+        "--n-timesteps",
+        "--steps",
+        dest="n_timesteps",
+        type=int,
+        default=16,
+        help="CFM Euler ODE steps (default: 16)",
+    )
     p.add_argument("--temperature", type=float, default=0.667)
     p.add_argument(
         "--length-scale",
@@ -41,7 +48,7 @@ def parse_args() -> argparse.Namespace:
         "--speed-preset",
         choices=list(SPEED_PRESETS),
         default="normal",
-        help="slow=1.25, word=1.18 (slow word reading), normal=1.0, fast=0.90",
+        help="slow=1.30, word=1.20 (slow word reading), normal=1.07, fast=0.95",
     )
     p.add_argument(
         "--no-chunk",
@@ -57,7 +64,16 @@ def parse_args() -> argparse.Namespace:
         "--dsp",
         action=argparse.BooleanOptionalAction,
         default=True,
-        help="Apply the 07_seedvc_loudnorm_16lufs DSP preset (default: on; disable with --no-dsp)",
+        help="Apply DSP post-processing (default: on; disable with --no-dsp)",
+    )
+    p.add_argument(
+        "--dsp-mode",
+        choices=["loudnorm", "full"],
+        default="loudnorm",
+        help=(
+            "loudnorm (default): only -16 LUFS / -1 dBTP loudness normalization, because the "
+            "training targets already carry the EQ; full: the complete 07_seedvc_loudnorm_16lufs EQ chain"
+        ),
     )
     p.add_argument("--air-gain-db", type=float, default=3.0)
     p.add_argument("--target-lufs", type=float, default=-16.0)
@@ -114,8 +130,14 @@ def main() -> None:
     if args.dsp:
         from lite_matcha.dsp import process_wav
 
-        process_wav(args.out, args.out, air_gain_db=args.air_gain_db, target_lufs=args.target_lufs)
-        print(f"applied DSP polish air_gain_db={args.air_gain_db} target_lufs={args.target_lufs}")
+        process_wav(
+            args.out,
+            args.out,
+            air_gain_db=args.air_gain_db,
+            target_lufs=args.target_lufs,
+            mode=args.dsp_mode,
+        )
+        print(f"applied DSP mode={args.dsp_mode} air_gain_db={args.air_gain_db} target_lufs={args.target_lufs}")
     print(f"wrote {Path(args.out).resolve()}  backend={vocoder.backend}  frames={frames}")
 
 
